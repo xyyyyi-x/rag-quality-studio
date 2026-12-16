@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import time
 import sys
 from pathlib import Path
 from typing import Any
@@ -140,6 +141,70 @@ def cmd_recompute_custom(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_e2e(args: argparse.Namespace) -> int:
+    from .multihop_e2e import create_e2e_job, render_markdown, select_cases
+    from .studio_store import StudioStore
+    from .studio_worker import JobWorker
+
+    scope = args.scope
+    ids = [x.strip() for x in args.ids.split(",") if x.strip()] if args.ids else None
+    cases = select_cases(scope=scope, ids=ids)
+    if args.output:
+        output = Path(args.output)
+    elif scope == "e2e_160":
+        output = ROOT / "reports" / "v2" / "multihop_e2e_v1.json"
+    else:
+        output = ROOT / ".cache" / f"multihop_e2e_{scope}.json"
+    if not output.is_absolute():
+        output = ROOT / output
+    db_path = Path(args.db) if args.db else ROOT / "runtime" / "studio.sqlite"
+    store = StudioStore(db_path)
+    job = create_e2e_job(
+        store,
+        scope=scope,
+        ids=ids,
+        max_network_calls=args.max_calls,
+        max_total_tokens=args.max_tokens,
+        idempotency_key=args.idempotency_key,
+        output_path=str(output),
+        max_retries=args.max_retries,
+    )
+    print(f"e2e job queued: {job['id']} scope={scope} cases={len(cases)} caps={args.max_calls} calls / {args.max_tokens} tokens", flush=True)
+    print(f"report target: {output}", flush=True)
+    worker = JobWorker(store, lease_seconds=args.lease_seconds)
+    terminal = {"succeeded", "failed", "cancelled", "budget_exhausted"}
+    job = store.get_job(job["id"])
+    while job["status"] not in terminal:
+        worker.run_once()
+        job = store.get_job(job["id"])
+        if job["status"] == "running":
+            print(f"  progress {job['progress_completed']}/{job['progress_total']} usage={store.usage(job['id'])['attempts']} attempts", flush=True)
+            if args.verbose_events:
+                for event in store.list_events(job["id"], limit=4)[-4:]:
+                    if event["event_type"] in {"llm_retry", "case_generation_done", "case_judged"}:
+                        print(f"    {event['event_type']}: {event['message']}", flush=True)
+        time.sleep(0.05)
+    usage = store.usage(job["id"])
+    print(f"e2e finished: {job['status']} id={job['id']} error={job['error']}", flush=True)
+    print(f"usage: attempts={usage['attempts']} settled={usage['settled_attempts']} failed_unknown={usage['failed_unknown_attempts']} tokens={usage['total_tokens']} (prompt={usage['prompt_tokens']} completion={usage['completion_tokens']}) committed_tokens={usage['committed_tokens']}", flush=True)
+    if job["status"] == "succeeded" and output.is_file():
+        report = json.loads(output.read_text(encoding="utf-8"))
+        md_path = output.with_suffix(".md")
+        md_path.write_text(render_markdown(report), encoding="utf-8")
+        s = report["summary"]
+        print("summary:", json.dumps({
+            "valid_outputs": s["generation"]["valid_outputs"],
+            "errors": s["generation"]["errors"],
+            "null_abstain_recall": s["abstention"]["null_abstain_recall"],
+            "closed_form": s["answer_correctness"]["closed_form_deterministic"],
+            "open_ended": s["answer_correctness"]["open_ended_same_model_llm_judge"],
+            "groundedness": s["groundedness_llm_judged"],
+        }, ensure_ascii=False), flush=True)
+        print(f"saved: {output} | {md_path}", flush=True)
+        return 0
+    return 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="rqs", description="RAG Quality Studio: DeepEval-based Chinese RAG evaluation & regression toolkit")
     sub = p.add_subparsers(dest="command", required=True)
@@ -175,6 +240,18 @@ def build_parser() -> argparse.ArgumentParser:
     rc.add_argument("--run", required=True, help="saved run key, e.g. baseline or candidate")
     rc.add_argument("--note", default="annotation review; recompute rule metrics only")
     rc.set_defaults(func=cmd_recompute_custom)
+    e2e = sub.add_parser("e2e", help="run/resume real MultiHop-RAG end-to-end evaluation with persistent budget ledger")
+    e2e.add_argument("--scope", default="smoke_4", choices=["smoke_4", "dev_8", "e2e_160", "ids"])
+    e2e.add_argument("--ids", default="", help="comma-separated MH-Qxxxx ids when --scope ids")
+    e2e.add_argument("--max-calls", type=int, default=24, help="hard cap on real network attempts")
+    e2e.add_argument("--max-tokens", type=int, default=120000, help="hard token budget; failed attempts keep conservative reservation")
+    e2e.add_argument("--max-retries", type=int, default=2, help="retryable retries per real call (0-3)")
+    e2e.add_argument("--output", default=None, help="full report JSON path; markdown is written next to it on success")
+    e2e.add_argument("--idempotency-key", default=None)
+    e2e.add_argument("--db", default=None, help="SQLite ledger database path (default runtime/studio.sqlite)")
+    e2e.add_argument("--lease-seconds", type=float, default=120.0)
+    e2e.add_argument("--verbose-events", action="store_true")
+    e2e.set_defaults(func=cmd_e2e)
     return p
 
 

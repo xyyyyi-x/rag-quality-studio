@@ -1,28 +1,42 @@
-"""Local, read-only web console for saved RAG Quality Studio runs.
+"""RAG Quality Studio web app: saved-run console + persistent interactive jobs.
 
-The console only reads ``reports/runs/*.json`` and ``configs/gate.json`` and
-computes comparisons in memory. It never runs an evaluation or calls a model.
+The legacy ``/`` snapshot console and its read-side APIs remain read-only. The
+``/studio`` interactive surface queues real jobs; a background worker (started
+by :func:`main` or the lifespan test/server path) executes them with a durable
+SQLite store and budget ledger.
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import json
 import logging
 import math
 import re
 import sys
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
 from fastapi import Body, FastAPI, HTTPException, Query
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
 from . import __version__
 from .config import ROOT as PROJECT_ROOT
-from .gate import compare_runs, evaluate_gate
+from .gate import METRIC_LABELS, compare_runs, evaluate_gate
+from .multihop_e2e import SCOPES, create_e2e_job, judge_result_for, render_markdown, summarize_e2e
 from .report import case_issues
+from .studio_store import (
+    BudgetExceeded,
+    GateConflict,
+    JobNotFound,
+    StudioError,
+    StudioStore,
+)
+from .studio_worker import start_background_worker
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +44,8 @@ RUN_NAME_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,80}")
 CASE_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,128}")
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 INDEX_HTML = STATIC_DIR / "index.html"
+STUDIO_HTML = STATIC_DIR / "studio.html"
+JOB_ID_PATTERN = re.compile(r"job-[a-f0-9]{16}")
 
 
 class BundleRequest(BaseModel):
@@ -38,6 +54,48 @@ class BundleRequest(BaseModel):
     baseline: str = "baseline"
     candidate: str = "candidate"
     theme: str | None = Field(default=None, max_length=64)
+
+
+class CreateJobRequest(BaseModel):
+    kind: str = "multihop_e2e"
+    scope: str = "smoke_4"
+    ids: list[str] | None = Field(default=None, max_length=200)
+    max_network_calls: int = Field(default=40, ge=1, le=400)
+    max_total_tokens: int = Field(default=200_000, ge=1, le=2_000_000)
+    max_retries: int = Field(default=2, ge=0, le=3)
+    idempotency_key: str | None = Field(default=None, max_length=120)
+
+
+class GateUpdateRequest(BaseModel):
+    config: dict[str, Any]
+    expected_version: int = Field(ge=0)
+    note: str = Field(default="", max_length=200)
+
+
+def _validate_gate_config(config: dict[str, Any]) -> dict[str, Any]:
+    allowed_top = {"absolute_min", "max_drop_vs_baseline", "description"}
+    if not isinstance(config, dict) or set(config) - allowed_top:
+        raise HTTPException(status_code=422, detail="门禁配置只能包含 absolute_min、max_drop_vs_baseline、description")
+    abs_min = config.get("absolute_min")
+    drops = config.get("max_drop_vs_baseline")
+    if not isinstance(abs_min, dict) or not abs_min or not isinstance(drops, dict):
+        raise HTTPException(status_code=422, detail="absolute_min 需为非空对象，max_drop_vs_baseline 需为对象")
+    description = config.get("description", "")
+    if not isinstance(description, str) or len(description) > 500:
+        raise HTTPException(status_code=422, detail="description 必须为不超过500字的字符串")
+    clean: dict[str, Any] = {"description": description, "absolute_min": {}, "max_drop_vs_baseline": {}}
+    for group_name, group in (("absolute_min", abs_min), ("max_drop_vs_baseline", drops)):
+        if len(group) > len(METRIC_LABELS):
+            raise HTTPException(status_code=422, detail=f"{group_name} 项目过多")
+        for key, value in group.items():
+            if key not in METRIC_LABELS:
+                raise HTTPException(status_code=422, detail=f"未知门禁指标：{key}")
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+                raise HTTPException(status_code=422, detail=f"{key} 的阈值必须是有限数值")
+            if not 0.0 <= float(value) <= 1.0:
+                raise HTTPException(status_code=422, detail=f"{key} 的阈值必须在 0 到 1 之间")
+            clean[group_name][key] = float(value)
+    return clean
 
 
 def _is_number(value: Any) -> bool:
@@ -262,6 +320,10 @@ def _run_payload(name: str, doc: dict[str, Any]) -> dict[str, Any]:
 def create_app(
     reports_dir: Path | str | None = None,
     root: Path | str | None = None,
+    db_path: Path | str | None = None,
+    start_worker: bool = False,
+    worker_lease_seconds: float = 30.0,
+    worker_executor: Any = None,
 ) -> FastAPI:
     """Build the console app.
 
@@ -275,14 +337,37 @@ def create_app(
         Path(reports_dir).expanduser().resolve() if reports_dir is not None else project_root / "reports"
     )
     runs_dir = reports_root / "runs"
+    resolved_db = (
+        Path(db_path).expanduser().resolve()
+        if db_path is not None
+        else project_root / "runtime" / "studio.sqlite"
+    )
+    store = StudioStore(resolved_db)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        thread = None
+        stop_event = None
+        if start_worker:
+            thread, stop_event, _worker = start_background_worker(
+                store, lease_seconds=worker_lease_seconds, executor=worker_executor
+            )
+        try:
+            yield
+        finally:
+            if stop_event is not None:
+                stop_event.set()
+            if thread is not None:
+                thread.join(timeout=3.0)
 
     app = FastAPI(
         title="RAG Quality Studio Web Console",
         version=__version__,
-        description="本地只读评测控制台：读取已保存的运行结果，不启动评测、不调用模型。",
+        description="RAG评测控制台：/ 读取已保存快照；/studio 持久化任务可调用真实模型（受预算保护）。",
         docs_url=None,
         redoc_url=None,
         openapi_url="/openapi.json",
+        lifespan=lifespan,
     )
 
     @app.middleware("http")
@@ -292,7 +377,7 @@ def create_app(
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
         response.headers.setdefault("Cache-Control", "no-store")
-        if request.url.path == "/":
+        if request.url.path in {"/", "/studio"}:
             response.headers.setdefault(
                 "Content-Security-Policy",
                 "default-src 'self'; script-src 'self' 'unsafe-inline'; "
@@ -346,8 +431,13 @@ def create_app(
             return config
         return None
 
+    def _effective_gate() -> dict[str, Any]:
+        default = _read_gate_config() or {}
+        current = store.get_gate(default)
+        return current
+
     def _compute_gate(baseline: dict[str, Any], candidate: dict[str, Any]) -> dict[str, Any]:
-        config = _read_gate_config()
+        config = _effective_gate().get("config") or None
         try:
             if config is None:
                 return evaluate_gate(baseline, candidate)
@@ -377,6 +467,199 @@ def create_app(
             logger.error("Console static page is missing: %s", type(exc).__name__)
             raise HTTPException(status_code=500, detail="控制台静态页面缺失") from exc
         return HTMLResponse(markup)
+
+    @app.get("/studio", response_class=HTMLResponse, include_in_schema=False)
+    def studio_page() -> HTMLResponse:
+        try:
+            markup = STUDIO_HTML.read_text(encoding="utf-8")
+        except OSError as exc:
+            logger.error("Studio static page is missing: %s", type(exc).__name__)
+            raise HTTPException(status_code=500, detail="交互任务中心静态页面缺失") from exc
+        return HTMLResponse(markup)
+
+    def _job_payload(job: dict[str, Any]) -> dict[str, Any]:
+        return {**job, "usage": store.usage(job["id"])}
+
+    def _valid_job_id(job_id: str) -> str:
+        if not JOB_ID_PATTERN.fullmatch(job_id):
+            raise HTTPException(status_code=404, detail="任务不存在")
+        return job_id
+
+    def _export_report(job: dict[str, Any]) -> dict[str, Any]:
+        generated = store.list_items(job["id"], stage="generated")
+        judged_items = {
+            item["item_key"]: item["result"] for item in store.list_items(job["id"], stage="judged")
+        }
+        results: list[dict[str, Any]] = []
+        for item in generated:
+            row = dict(item["result"])
+            row.pop("_item_status", None)
+            judge_raw = judged_items.get(item["item_key"])
+            if isinstance(judge_raw, dict):
+                parsed = judge_raw.get("parsed") if isinstance(judge_raw.get("parsed"), dict) else None
+                merged = {**judge_raw, **(parsed or {})}
+                merged.pop("parsed", None)
+                merged.pop("_item_status", None)
+                row["_judge"] = merged
+            results.append(row)
+        results.sort(key=lambda r: str(r.get("id", "")))
+        usage = store.usage(job["id"])
+        saved = job.get("result") if isinstance(job.get("result"), dict) else {}
+        if job["status"] == "succeeded" and isinstance(saved.get("summary"), dict):
+            summary = saved["summary"]
+        else:
+            summary = summarize_e2e(results, usage=usage)
+        metadata = saved.get("run_metadata") if isinstance(saved.get("run_metadata"), dict) else None
+        if not metadata:
+            metadata = {
+                "created_at_utc": job["created_at"],
+                "model": None,
+                "judge_model": None,
+                "scope": job.get("params", {}).get("scope"),
+                "note": "partial export from a non-succeeded job",
+            }
+        return {
+            "schema_version": "1.0",
+            "job_id": job["id"],
+            "protocol": "grounded_multihop_v1",
+            "status": job["status"],
+            "run_metadata": metadata,
+            "summary": summary,
+            "results": results,
+        }
+
+    def _report_csv(report: dict[str, Any]) -> str:
+        buffer = io.StringIO()
+        writer = csv.writer(buffer)
+        fields = [
+            "id", "question_type", "answerable", "gold_answer", "answer", "refused",
+            "effective_refused", "parse_error", "error", "answer_correct", "answer_correct_method",
+            "closed_label_match", "citation_valid", "grounded_all_claims", "judge_answer_correct",
+            "judge_rationale", "generation_finish_reason", "generation_prompt_tokens",
+            "generation_completion_tokens", "judge_prompt_tokens", "judge_completion_tokens",
+        ]
+        writer.writerow(fields)
+        for row in report.get("results", []):
+            gen = row.get("generation") if isinstance(row.get("generation"), dict) else {}
+            judge = row.get("_judge") if isinstance(row.get("_judge"), dict) else {}
+            grading = judge_result_for(row, gen, row.get("passages") or []) if gen and not row.get("error") else {}
+            writer.writerow([
+                row.get("id", ""), row.get("question_type", ""), row.get("answerable", ""),
+                row.get("gold_answer", ""), gen.get("answer", ""), gen.get("refused", ""),
+                row.get("effective_refused", ""), row.get("parse_error") or "", row.get("error") or "",
+                grading.get("answer_correct", ""), grading.get("answer_correct_method", ""),
+                (grading.get("predicted_closed_label") == grading.get("gold_closed_label")) if grading.get("closed_form") else "",
+                (grading.get("citation") or {}).get("score", ""), grading.get("grounded_all_claims", ""),
+                judge.get("answer_correct", judge.get("judge_error", "")), judge.get("rationale", ""),
+                gen.get("finish_reason", ""), gen.get("prompt_tokens", ""), gen.get("completion_tokens", ""),
+                judge.get("prompt_tokens", ""), judge.get("completion_tokens", ""),
+            ])
+        return buffer.getvalue()
+
+    @app.get("/api/studio/gate")
+    def studio_get_gate() -> dict[str, Any]:
+        return _effective_gate()
+
+    @app.put("/api/studio/gate")
+    def studio_put_gate(payload: GateUpdateRequest) -> dict[str, Any]:
+        clean = _validate_gate_config(payload.config)
+        try:
+            return store.save_gate(clean, payload.expected_version, payload.note)
+        except GateConflict as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @app.get("/api/studio/gate/history")
+    def studio_gate_history() -> dict[str, Any]:
+        return {"history": store.gate_history()}
+
+    @app.post("/api/studio/jobs", status_code=201)
+    def studio_create_job(payload: CreateJobRequest) -> dict[str, Any]:
+        if payload.kind != "multihop_e2e":
+            raise HTTPException(status_code=422, detail="当前交互任务仅支持 multihop_e2e 真实端到端评测")
+        if payload.scope not in SCOPES:
+            raise HTTPException(status_code=422, detail=f"scope 必须是 {sorted(SCOPES)} 之一")
+        if payload.scope == "ids" and not payload.ids:
+            raise HTTPException(status_code=422, detail="scope=ids 时必须提供 ids")
+        if payload.ids and any(not re.fullmatch(r"MH-Q\d{4}", item) for item in payload.ids):
+            raise HTTPException(status_code=422, detail="ids 只允许形如 MH-Q0115 的用例编号")
+        try:
+            job = create_e2e_job(
+                store,
+                scope=payload.scope,
+                ids=payload.ids,
+                max_network_calls=payload.max_network_calls,
+                max_total_tokens=payload.max_total_tokens,
+                idempotency_key=payload.idempotency_key,
+                max_retries=payload.max_retries,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return _job_payload(job)
+
+    @app.get("/api/studio/jobs")
+    def studio_list_jobs(limit: int = Query(default=50, ge=1, le=200)) -> dict[str, Any]:
+        return {"jobs": [_job_payload(job) for job in store.list_jobs(limit)]}
+
+    @app.get("/api/studio/jobs/{job_id}")
+    def studio_get_job(job_id: str) -> dict[str, Any]:
+        _valid_job_id(job_id)
+        try:
+            job = store.get_job(job_id)
+        except JobNotFound as exc:
+            raise HTTPException(status_code=404, detail="任务不存在") from exc
+        return {"job": _job_payload(job), "events": store.list_events(job_id)}
+
+    @app.get("/api/studio/jobs/{job_id}/items")
+    def studio_job_items(job_id: str, stage: str | None = Query(default=None, pattern="^(generated|judged)$")) -> dict[str, Any]:
+        _valid_job_id(job_id)
+        try:
+            store.get_job(job_id)
+        except JobNotFound as exc:
+            raise HTTPException(status_code=404, detail="任务不存在") from exc
+        return {"items": store.list_items(job_id, stage=stage), "job_id": job_id}
+
+    @app.post("/api/studio/jobs/{job_id}/cancel")
+    def studio_cancel_job(job_id: str) -> dict[str, Any]:
+        _valid_job_id(job_id)
+        try:
+            return _job_payload(store.request_cancel(job_id))
+        except JobNotFound as exc:
+            raise HTTPException(status_code=404, detail="任务不存在") from exc
+        except StudioError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @app.post("/api/studio/jobs/{job_id}/resume")
+    def studio_resume_job(job_id: str) -> dict[str, Any]:
+        _valid_job_id(job_id)
+        try:
+            return _job_payload(store.resume_job(job_id))
+        except JobNotFound as exc:
+            raise HTTPException(status_code=404, detail="任务不存在") from exc
+        except StudioError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @app.get("/api/studio/jobs/{job_id}/export")
+    def studio_export_job(job_id: str, format: str = Query(default="json", pattern="^(json|csv|markdown)$")) -> Response:
+        _valid_job_id(job_id)
+        try:
+            job = store.get_job(job_id)
+        except JobNotFound as exc:
+            raise HTTPException(status_code=404, detail="任务不存在") from exc
+        report = _export_report(job)
+        if format == "csv":
+            return Response(
+                content=_report_csv(report), media_type="text/csv; charset=utf-8",
+                headers={"Content-Disposition": f'attachment; filename="rqs-{job_id}.csv"'},
+            )
+        if format == "markdown":
+            return Response(
+                content=render_markdown(report), media_type="text/markdown; charset=utf-8",
+                headers={"Content-Disposition": f'attachment; filename="rqs-{job_id}.md"'},
+            )
+        return Response(
+            content=json.dumps(report, ensure_ascii=False, indent=1), media_type="application/json; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="rqs-{job_id}.json"'},
+        )
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:
@@ -484,6 +767,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--port", type=_port, default=8000, help="监听端口（默认 8000）")
     parser.add_argument("--reports-dir", default=None, help="可选：包含 runs/ 的报告目录")
     parser.add_argument("--root", default=None, help="可选：项目根目录（定位 reports/ 与 configs/）")
+    parser.add_argument("--db-path", default=None, help="可选：SQLite 任务库路径（默认 <root>/runtime/studio.sqlite）")
+    parser.add_argument("--no-worker", action="store_true", help="只启动 Web/API，不在此进程执行后台任务")
+    parser.add_argument("--lease-seconds", type=float, default=30.0, help="worker 任务租约秒数（默认30）")
     args = parser.parse_args(argv)
 
     for stream in (sys.stdout, sys.stderr):
@@ -494,12 +780,15 @@ def main(argv: list[str] | None = None) -> int:
 
     import uvicorn
 
-    application = (
-        app
-        if args.reports_dir is None and args.root is None
-        else create_app(reports_dir=args.reports_dir, root=args.root)
+    application = create_app(
+        reports_dir=args.reports_dir,
+        root=args.root,
+        db_path=args.db_path,
+        start_worker=not args.no_worker,
+        worker_lease_seconds=args.lease_seconds,
     )
-    print(f"RAG Quality Studio 控制台：http://{args.host}:{args.port} （只读，不触发评测）", flush=True)
+    print(f"RAG Quality Studio 只读快照：http://{args.host}:{args.port}/", flush=True)
+    print(f"在线交互任务中心：http://{args.host}:{args.port}/studio （worker={'off' if args.no_worker else 'on'}）", flush=True)
     uvicorn.run(application, host=args.host, port=args.port, log_level="info")
     return 0
 

@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RAG Quality Studio · 在线交互任务中心</title>
+  <style>
+    :root {
+      --bg: #f4f6fb; --panel: #ffffff; --panel-2: #f8fafc; --ink: #14213d; --muted: #64748b;
+      --line: #e2e8f0; --brand: #2457d6; --brand-2: #0f9f8f; --good: #137a4b; --good-bg: #e7f7ee;
+      --bad: #b42318; --bad-bg: #fdeceb; --warn: #a15c07; --warn-bg: #fff4df; --shadow: 0 12px 34px rgba(21,45,90,.09);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; color: var(--ink); background: radial-gradient(circle at 8% 0%, #e4edff 0, transparent 32rem), var(--bg); font: 15px/1.55 "Segoe UI", "Microsoft YaHei UI", sans-serif; }
+    button, input, select, textarea { font: inherit; }
+    a { color: var(--brand); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code { font: 13px/1.45 Consolas, "SFMono-Regular", monospace; background: #eef2f8; border-radius: 5px; padding: 1px 5px; }
+    .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 22px; padding: 13px 32px; background: rgba(250,252,255,.93); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; letter-spacing: -.2px; white-space: nowrap; }
+    .brand-mark { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px; color: #fff; background: linear-gradient(135deg, var(--brand), var(--brand-2)); font-size: 15px; }
+    .nav { display: flex; gap: 5px; align-items: center; }
+    .nav a { padding: 7px 12px; border-radius: 8px; color: #475569; font-weight: 600; }
+    .nav a.active, .nav a:hover { background: #e9efff; color: var(--brand); text-decoration: none; }
+    .top-status { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; }
+    .dot.online { background: #16a36a; box-shadow: 0 0 0 4px rgba(22,163,106,.13); }
+    .dot.offline { background: #dc4c3f; }
+    main { max-width: 1480px; margin: 0 auto; padding: 26px 28px 60px; }
+    .hero { display: flex; justify-content: space-between; gap: 24px; align-items: flex-end; margin-bottom: 20px; }
+    .eyebrow { margin: 0 0 4px; color: var(--brand); font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(27px, 3.2vw, 39px); letter-spacing: -1px; line-height: 1.18; }
+    .subtitle { margin: 8px 0 0; color: var(--muted); max-width: 800px; }
+    .truth-chip { flex: 0 0 auto; padding: 8px 12px; border: 1px solid #f0d39c; background: #fff9ec; color: #8d5609; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .layout { display: grid; grid-template-columns: minmax(330px, 390px) minmax(0, 1fr); gap: 20px; align-items: start; }
+    .stack { display: grid; gap: 20px; }
+    .panel { background: var(--panel); border: 1px solid #e5eaf2; border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; }
+    .panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 19px 21px 15px; border-bottom: 1px solid #edf1f6; }
+    .panel-head h2 { margin: 0; font-size: 17px; letter-spacing: -.2px; }
+    .panel-head p { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
+    .panel-body { padding: 19px 21px 21px; }
+    .pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 4px 9px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .pill.blue { color: #1849a9; background: #e8f0ff; } .pill.good { color: var(--good); background: var(--good-bg); }
+    .pill.bad { color: var(--bad); background: var(--bad-bg); } .pill.warn { color: var(--warn); background: var(--warn-bg); }
+    .pill.gray { color: #475569; background: #edf1f5; } .pill.teal { color: #0a6f65; background: #dff7f3; }
+    .field { margin-bottom: 14px; } .field:last-child { margin-bottom: 0; }
+    label { display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 6px; color: #334155; }
+    .hint { margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+    input[type=text], input[type=number], input[type=search], select, textarea { width: 100%; border: 1px solid #cfd9e7; border-radius: 9px; padding: 9px 11px; color: var(--ink); background: #fff; outline: none; transition: border .15s, box-shadow .15s; }
+    input:focus, select:focus, textarea:focus { border-color: #6f93f0; box-shadow: 0 0 0 3px rgba(54,101,224,.12); }
+    input[readonly] { background: #f3f6fa; color: #64748b; }
+    textarea { resize: vertical; min-height: 62px; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+    .btn { border: 1px solid transparent; border-radius: 9px; padding: 9px 14px; font-weight: 700; cursor: pointer; background: #edf2fb; color: #24406f; transition: transform .08s, filter .15s, background .15s; }
+    .btn:hover { filter: brightness(.975); } .btn:active { transform: translateY(1px); } .btn:disabled { opacity: .55; cursor: not-allowed; }
+    .btn.primary { color: white; background: linear-gradient(135deg, #2457d6, #2771e8); box-shadow: 0 7px 18px rgba(36,87,214,.24); }
+    .btn.teal { color: white; background: linear-gradient(135deg, #0b8f83, #13a898); box-shadow: 0 7px 18px rgba(15,159,143,.2); }
+    .btn.ghost { background: #fff; border-color: #d7e0ec; color: #334155; } .btn.small { padding: 6px 10px; font-size: 12px; }
+    .btn.danger { color: #a52217; background: #fff0ee; border-color: #f4cec9; }
+    .full { width: 100%; } .mt12 { margin-top: 12px; } .mt8 { margin-top: 8px; }
+    .callout { display: flex; gap: 9px; padding: 10px 12px; border-radius: 10px; background: #f2f7ff; border: 1px solid #d9e6fc; color: #38527e; font-size: 12.5px; margin-top: 13px; }
+    .callout.warn { background: #fff9ec; border-color: #f4dba9; color: #81500a; }
+    .jobs-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; }
+    th { text-align: left; color: var(--muted); font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; padding: 10px 12px; background: #f8fafc; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    td { padding: 12px; vertical-align: middle; border-bottom: 1px solid #eef2f6; font-size: 13px; }
+    tr:last-child td { border-bottom: 0; } tbody tr[data-id] { cursor: pointer; } tbody tr[data-id]:hover { background: #f5f8ff; } tbody tr.selected { background: #eef4ff; box-shadow: inset 3px 0 var(--brand); }
+    .job-id { font: 600 12px Consolas, monospace; color: #1d3d76; }
+    .mono { font-family: Consolas, "SFMono-Regular", monospace; }
+    .muted { color: var(--muted); } .small { font-size: 12px; } .nowrap { white-space: nowrap; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .progress { height: 7px; min-width: 82px; background: #e9eef6; border-radius: 999px; overflow: hidden; margin-top: 5px; }
+    .progress > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--brand), var(--brand-2)); transition: width .3s; }
+    .empty { padding: 30px 18px; text-align: center; color: var(--muted); }
+    .empty strong { display: block; color: #475569; margin-bottom: 4px; }
+    #detail-panel[hidden], .drawer-backdrop[hidden], .drawer[hidden], [hidden] { display: none !important; }
+    .detail-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .detail-title { font: 700 15px Consolas, monospace; }
+    .usage-grid { display: grid; grid-template-columns: repeat(6, minmax(90px, 1fr)); gap: 9px; margin-top: 14px; }
+    .usage-box { background: var(--panel-2); border: 1px solid #e8edf4; padding: 9px 11px; border-radius: 10px; }
+    .usage-box .k { color: var(--muted); font-size: 11px; } .usage-box .v { font-size: 15px; font-weight: 800; margin-top: 1px; }
+    .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; margin-top: 14px; }
+    .metric-card { border: 1px solid #e4eaf2; border-radius: 12px; padding: 12px 13px; background: linear-gradient(180deg, #fff, #f9fbff); }
+    .metric-card .label { color: var(--muted); font-size: 11.5px; }
+    .metric-card .value { font-size: 23px; font-weight: 800; letter-spacing: -.5px; margin-top: 1px; } .metric-card .sub { color: var(--muted); font-size: 11.5px; }
+    .job-error { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--bad-bg); color: var(--bad); border: 1px solid #f5d0cc; font-size: 12.5px; word-break: break-word; }
+    .detail-block { margin-top: 17px; padding-top: 15px; border-top: 1px solid #edf1f6; }
+    .detail-block h3 { margin: 0 0 8px; font-size: 13px; }
+    .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .toolbar input[type=search] { max-width: 240px; padding: 7px 10px; } .toolbar select { width: auto; padding: 7px 9px; }
+    .table-scroll { max-height: 490px; overflow: auto; border: 1px solid var(--line); border-radius: 11px; margin-top: 10px; }
+    .table-scroll table td { font-size: 12.5px; } .table-scroll tbody tr[data-case] { cursor: pointer; }
+    .answer-cell { max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .events { display: grid; gap: 6px; max-height: 170px; overflow: auto; background: #f8fafc; padding: 10px; border-radius: 10px; border: 1px solid #edf1f6; }
+    .event { display: flex; gap: 9px; font-size: 12px; } .event .when { color: var(--muted); flex: 0 0 75px; } .event .what { color: #334155; }
+    .gate-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 23px; }
+    .gate-group h3 { margin: 0 0 4px; font-size: 13px; } .gate-group p { margin: 0 0 11px; color: var(--muted); font-size: 12px; }
+    .threshold { display: grid; grid-template-columns: 1fr 110px; align-items: center; gap: 13px; margin-bottom: 8px; }
+    .threshold label { margin: 0; font-weight: 500; color: #475569; }
+    .threshold input { padding: 7px 9px; text-align: right; font-variant-numeric: tabular-nums; }
+    .gate-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 15px; padding-top: 15px; border-top: 1px solid #edf1f6; }
+    .gate-foot input { max-width: 310px; } .gate-foot .spacer { flex: 1; }
+    footer { margin-top: 26px; color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; gap: 15px; flex-wrap: wrap; }
+    .drawer-backdrop { position: fixed; inset: 0; background: rgba(12,23,44,.42); z-index: 50; }
+    .drawer { position: fixed; z-index: 51; right: 0; top: 0; bottom: 0; width: min(680px, 96vw); background: #fff; box-shadow: -20px 0 55px rgba(14,31,61,.2); display: flex; flex-direction: column; }
+    .drawer-head { display: flex; align-items: flex-start; justify-content: space-between; padding: 19px 22px 14px; border-bottom: 1px solid var(--line); }
+    .drawer-head h2 { margin: 0; font-size: 18px; } .drawer-head p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .icon-btn { border: 0; background: #eef2f7; color: #475569; width: 32px; height: 32px; border-radius: 8px; font-size: 19px; cursor: pointer; }
+    .drawer-body { padding: 18px 22px 35px; overflow: auto; }
+    .trace-question { font-size: 15px; font-weight: 600; line-height: 1.55; background: #f7faff; border: 1px solid #e1eafa; border-radius: 11px; padding: 12px 14px; }
+    .trace-section { margin-top: 16px; } .trace-section h3 { margin: 0 0 8px; font-size: 13px; color: #334155; }
+    .answer-box { padding: 12px 14px; border-radius: 11px; background: #edf9f4; border: 1px solid #c8eedc; color: #135e40; font-weight: 600; white-space: pre-wrap; word-break: break-word; }
+    .answer-box.fail { background: #fff1ef; border-color: #f5d0cc; color: #8f2118; }
+    .claim { display: flex; gap: 9px; padding: 8px 0; border-bottom: 1px dashed #e2e8f0; font-size: 13px; } .claim:last-child { border-bottom: 0; }
+    .claim .idx { flex: 0 0 21px; height: 21px; display: grid; place-items: center; background: #e9efff; color: #2457d6; border-radius: 6px; font-size: 11px; font-weight: 800; }
+    .passage { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-bottom: 7px; background: #fbfcfe; }
+    .passage-head { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; font-size: 12px; color: #475569; }
+    .passage-text { font-size: 12.5px; color: #334155; line-height: 1.55; }
+    .kv { display: grid; grid-template-columns: 130px 1fr; gap: 4px 10px; font-size: 12.5px; } .kv dt { color: var(--muted); } .kv dd { margin: 0; word-break: break-word; }
+    .toast { position: fixed; z-index: 80; left: 50%; bottom: 25px; transform: translate(-50%, 18px); padding: 10px 16px; border-radius: 10px; background: #14213d; color: #fff; box-shadow: 0 12px 34px rgba(10,20,40,.3); opacity: 0; pointer-events: none; transition: .2s; font-size: 13px; max-width: 80vw; }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); } .toast.error { background: #97271d; }
+    @media (max-width: 1050px) { .layout { grid-template-columns: 1fr; } .usage-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 680px) { .topbar { padding: 11px 15px; gap: 10px; flex-wrap: wrap; } .top-status { display: none; } main { padding: 19px 13px 45px; } .hero { align-items: flex-start; flex-direction: column; } .gate-grid { grid-template-columns: 1fr; } .field-row { grid-template-columns: 1fr; } .panel-head, .panel-body { padding-left: 15px; padding-right: 15px; } .usage-grid { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">RQ</span><span>RAG Quality Studio</span></div>
+    <nav class="nav" aria-label="主导航">
+      <a href="/">只读快照</a>
+      <a href="/studio" class="active" aria-current="page">在线任务中心</a>
+      <a href="#gate-panel">门禁设置</a>
+    </nav>
+    <div class="top-status"><span class="dot" id="health-dot"></span><span id="health-text">正在连接服务…</span></div>
+  </header>
+  <main>
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Interactive Studio · Persistent Jobs</p>
+        <h1>真正跑起来，而不只是看一张漂亮报表。</h1>
+        <p class="subtitle">在浏览器里创建真实 MultiHop-RAG 端到端任务，持久化进度与预算；点开每条生成、引用和裁判证据，调整门禁，导出可复核结果。</p>
+      </div>
+      <div class="truth-chip">真实模型调用 · 持久化检查点 · 硬预算保护</div>
+    </section>
+    <div class="layout">
+      <div class="stack">
+        <section class="panel" aria-labelledby="new-job-title">
+          <div class="panel-head"><div><h2 id="new-job-title">① 创建评测任务</h2><p>入队后由后台 worker 执行；不是浏览器假进度条。</p></div><span class="pill blue">multihop_e2e</span></div>
+          <div class="panel-body">
+            <form id="job-form">
+              <div class="field">
+                <label for="job-scope">评测范围</label>
+                <select id="job-scope" name="scope">
+                  <option value="smoke_4">开发集冒烟 · 4 条（每类 1 条，只来自 dev）</option>
+                  <option value="dev_8">开发集小试 · 8 条（每类 2 条，只来自 dev）</option>
+                  <option value="e2e_160">正式冻结集 · 160 条（四类各 40，来自 test）</option>
+                  <option value="ids">指定用例 ID</option>
+                </select>
+                <p class="hint" id="scope-hint">先小冒烟确认 API/JSON 正常，再跑正式冻结集；不在 holdout 上试完再挑结果。</p>
+              </div>
+              <div class="field" id="ids-field" hidden>
+                <label for="job-ids">用例编号（逗号或换行分隔）</label>
+                <textarea id="job-ids" placeholder="MH-Q0115, MH-Q0516" spellcheck="false"></textarea>
+              </div>
+              <div class="field-row">
+                <div class="field"><label for="job-max-calls">网络调用硬上限</label><input id="job-max-calls" type="number" min="1" max="400" value="24" required></div>
+                <div class="field"><label for="job-max-tokens">token 预算上限</label><input id="job-max-tokens" type="number" min="1" max="2000000" step="1000" value="120000" required></div>
+              </div>
+              <div class="callout warn" id="budget-note">真实 API 与裁判可能产生费用；仓库未配置单价，平台只按调用次数/token 记账，不编造金额。上限触发即暂停并保留结果。</div>
+              <button type="submit" class="btn primary full mt12" id="create-job-btn">创建真实评测任务 →</button>
+            </form>
+          </div>
+        </section>
+        <section class="panel" id="gate-panel" aria-labelledby="gate-title">
+          <div class="panel-head"><div><h2 id="gate-title">② 门禁阈值</h2><p>修改写入新版本，仅影响之后的门禁计算；不篡改历史运行。</p></div><span class="pill gray" id="gate-version">v—</span></div>
+          <div class="panel-body">
+            <form id="gate-form">
+              <div class="gate-grid">
+                <div class="gate-group"><h3>绝对下限</h3><p>候选分数必须 ≥ 阈值（0–1）</p><div id="gate-absolute"></div></div>
+                <div class="gate-group"><h3>相对基线最大回退</h3><p>允许比基线低多少（0–1）</p><div id="gate-drop"></div></div>
+              </div>
+              <div class="gate-foot"><input id="gate-note" type="text" maxlength="200" placeholder="修改备注（可选）" aria-label="门禁修改备注"><span class="spacer"></span><button class="btn teal" type="submit" id="save-gate-btn">保存为新版本</button></div>
+            </form>
+          </div>
+        </section>
+      </div>
+      <div class="stack">
+        <section class="panel" aria-labelledby="jobs-title">
+          <div class="panel-head"><div><h2 id="jobs-title">③ 任务队列与真实状态</h2><p>每 2.5 秒刷新；取消、续跑、进度全部来自 SQLite 持久化状态。</p></div><button class="btn ghost small" id="refresh-jobs" type="button">刷新</button></div>
+          <div class="jobs-wrap">
+            <table aria-label="评测任务列表">
+              <thead><tr><th>任务</th><th>范围 / 状态</th><th>进度</th><th>预算用量</th><th>创建时间</th><th>操作</th></tr></thead>
+              <tbody id="jobs-body"><tr><td colspan="6" class="empty">正在读取任务…</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="panel" id="detail-panel" hidden aria-labelledby="detail-title">
+          <div class="panel-head"><div><h2 id="detail-title">④ 任务详情与可复核证据</h2><p id="detail-subtitle">选择上方任务查看进度、Bad Case/Trace 和导出。</p></div><div class="actions" id="export-actions"></div></div>
+          <div class="panel-body">
+            <div class="detail-top"><span class="detail-title" id="detail-job-id">—</span><span class="pill gray" id="detail-status">—</span><span class="small muted" id="detail-progress-text"></span></div>
+            <div class="progress" aria-hidden="true"><i id="detail-progress-bar" style="width:0"></i></div>
+            <div class="job-error" id="detail-error" hidden></div>
+            <div class="metric-grid" id="detail-metrics"></div>
+            <div class="usage-grid" id="detail-usage"></div>
+            <div class="detail-block"><h3>评测口径</h3><p class="small muted" style="margin:0 0 8px">闭式 Yes/No 用透明规则；开放题与逐 claim groundedness 用同模型裁判。错误/误拒答计入固定分母，不合成总分。</p><div id="detail-truth" class="small muted"></div></div>
+            <div class="detail-block"><h3>用例与 Bad Case</h3>
+              <div class="toolbar"><select id="trace-filter" aria-label="筛选用例"><option value="all">全部用例</option><option value="problem">仅问题 / 未答对</option><option value="answerable">仅可回答</option><option value="null">仅 null</option><option value="error">仅生成错误/格式错误</option></select><input id="trace-search" type="search" placeholder="搜索 ID 或问题…" aria-label="搜索用例"><span class="small muted" id="trace-count"></span></div>
+              <div class="table-scroll"><table><thead><tr><th>ID</th><th>题型</th><th>最终答案</th><th>判定线索</th><th>调用/耗时</th></tr></thead><tbody id="cases-body"><tr><td colspan="5" class="empty">任务运行后显示逐条结果。</td></tr></tbody></table></div>
+            </div>
+            <div class="detail-block"><h3>事件时间线</h3><div class="events" id="events-list"></div></div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <footer><span>RAG Quality Studio · 本地单机持久化交互控制台 · SQLite 队列不是分布式生产平台</span><span>证据：真实 API usage、预算预留、逐条检查点与原始输出均保留；未验证项不冒称完成。</span></footer>
+  </main>
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+  <aside class="drawer" id="trace-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden tabindex="-1">
+    <div class="drawer-head"><div><h2 id="drawer-title">Case Trace</h2><p id="drawer-subtitle"></p></div><button class="icon-btn" id="drawer-close" type="button" aria-label="关闭 Trace">×</button></div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script>
+  (() => {
+    "use strict";
+    const $ = (id) => document.getElementById(id);
+    const state = { jobs: [], selected: null, detail: null, rows: [], gate: null, busy: false, itemsSignature: "" };
+    const STATUS = { queued: ["排队中", "blue"], running: ["运行中", "warn"], succeeded: ["已完成", "good"], failed: ["失败", "bad"], cancelled: ["已取消", "gray"], budget_exhausted: ["预算触发暂停", "warn"] };
+    const TYPE_LABEL = { comparison_query: "比较型", inference_query: "推理型", temporal_query: "时间型", null_query: "null / 不可答" };
+    const METRIC_LABEL = { schema_validity: "结构化输出合法率", refusal_correctness: "拒答正确率", citation_validity: "引用有效性", expected_fact_coverage: "标准事实覆盖度", faithfulness: "Faithfulness", answer_relevancy: "Answer Relevancy", contextual_recall: "Contextual Recall", contextual_precision: "Contextual Precision", evidence_recall_at_k: "Evidence Recall@K", evidence_mrr: "证据 MRR" };
+    const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const fmtTime = (iso) => { if (!iso) return "—"; const d = new Date(iso); return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString("zh-CN", { hour12: false }); };
+    const fmtPct = (rate) => typeof rate === "number" ? (rate * 100).toFixed(1) + "%" : "—";
+    const fmtNum = (n) => typeof n === "number" ? n.toLocaleString("zh-CN") : "—";
+    function toast(message, error = false) { const el = $("toast"); el.textContent = message; el.classList.toggle("error", !!error); el.classList.add("show"); clearTimeout(toast.timer); toast.timer = setTimeout(() => el.classList.remove("show"), 3400); }
+    async function api(url, options = {}) {
+      const response = await fetch(url, { headers: { "Content-Type": "application/json", ...(options.headers || {}) }, ...options });
+      const text = await response.text(); let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch (_) { data = text; }
+      if (!response.ok) { const detail = data && typeof data === "object" ? (data.detail || JSON.stringify(data)) : text; throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail)); }
+      return data;
+    }
+    function statusPill(status) { const [label, cls] = STATUS[status] || [status || "未知", "gray"]; return `<span class="pill ${cls}">${esc(label)}</span>`; }
+    function progressOf(job) { const t = job.progress_total || 0, c = job.progress_completed || 0; return t ? Math.max(0, Math.min(100, Math.round(c * 100 / t))) : (job.status === "succeeded" ? 100 : 0); }
+    function setHealth(online, text) { $("health-dot").className = "dot " + (online ? "online" : "offline"); $("health-text").textContent = text; }
+    async function loadHealth() { try { const h = await api("/api/health"); setHealth(true, `服务在线 · v${h.version || "—"}`); } catch (e) { setHealth(false, "服务不可达"); } }
+    function defaultBudget(scope) {
+      if (scope === "e2e_160") return [400, 2000000];
+      if (scope === "dev_8") return [40, 250000];
+      if (scope === "ids") return [40, 250000];
+      return [24, 120000];
+    }
+    function onScopeChange() {
+      const scope = $("job-scope").value; const [calls, tokens] = defaultBudget(scope);
+      $("job-max-calls").value = calls; $("job-max-tokens").value = tokens; $("ids-field").hidden = scope !== "ids";
+      const hints = {
+        smoke_4: "开发集 4 条（每类 1 条，仅 dev）：先确认真实 API/JSON/裁判链路正常，不碰正式 test。",
+        dev_8: "开发集 8 条（每类 2 条，仅 dev）：更稳的工程冒烟，不用于宣称正式成绩。",
+        e2e_160: "正式冻结集 160 条：四类各 40，全部来自 test。预注册上限 400 次网络调用 / 2,000,000 token；结果无论好坏都保留。",
+        ids: "指定已存在的 MH-Qxxxx 用例（最多 200 个），用于复核单个 Bad Case；仍消耗预算。"
+      };
+      $("scope-hint").textContent = hints[scope];
+      $("budget-note").className = "callout " + (scope === "e2e_160" ? "warn" : "");
+    }
+    async function loadGate() {
+      try { const data = await api("/api/studio/gate"); state.gate = data; renderGate(); }
+      catch (e) { $("gate-absolute").innerHTML = `<p class="small muted">加载失败：${esc(e.message)}</p>`; }
+    }
+    function renderGate() {
+      const gate = state.gate; if (!gate) return;
+      $("gate-version").textContent = "v" + gate.version + (gate.source === "override" ? " · 已保存覆盖" : " · 文件默认");
+      const cfg = gate.config || {};
+      const groupHtml = (group, prefix) => Object.entries(cfg[group] || {}).map(([key, val]) => `<div class="threshold"><label for="${prefix}-${esc(key)}" title="${esc(key)}">${esc(METRIC_LABEL[key] || key)} <span class="muted mono">${esc(key)}</span></label><input id="${prefix}-${esc(key)}" name="${prefix}|${esc(key)}" type="number" min="0" max="1" step="0.001" value="${esc(val)}" required></div>`).join("");
+      $("gate-absolute").innerHTML = groupHtml("absolute_min", "abs") || `<p class="small muted">没有绝对下限配置。</p>`;
+      $("gate-drop").innerHTML = groupHtml("max_drop_vs_baseline", "drop") || `<p class="small muted">没有相对回退配置。</p>`;
+      $("gate-note").value = "";
+    }
+    async function saveGate(event) {
+      event.preventDefault(); const gate = state.gate; if (!gate) return;
+      const config = JSON.parse(JSON.stringify(gate.config || {}));
+      for (const group of ["absolute_min", "max_drop_vs_baseline"]) {
+        for (const key of Object.keys(config[group] || {})) {
+          const prefix = group === "absolute_min" ? "abs" : "drop"; const input = document.querySelector(`[name="${prefix}|${CSS.escape(key)}"]`);
+          const value = Number(input && input.value);
+          if (!Number.isFinite(value) || value < 0 || value > 1) { toast("阈值必须是 0 到 1 的数字", true); input && input.focus(); return; }
+          config[group][key] = value;
+        }
+      }
+      $("save-gate-btn").disabled = true;
+      try { const saved = await api("/api/studio/gate", { method: "PUT", body: JSON.stringify({ config, expected_version: gate.version, note: $("gate-note").value }) }); state.gate = saved; renderGate(); toast(`门禁已保存为 v${saved.version}`); }
+      catch (e) { toast("保存失败：" + e.message, true); if (/已更新/.test(e.message)) await loadGate(); }
+      finally { $("save-gate-btn").disabled = false; }
+    }
+    async function loadJobs(silent = false) {
+      try {
+        const data = await api("/api/studio/jobs"); state.jobs = data.jobs || []; renderJobs();
+        if (state.selected) { const found = state.jobs.find(j => j.id === state.selected); if (found) await refreshSelected(false); }
+      } catch (e) { if (!silent) { $("jobs-body").innerHTML = `<tr><td colspan="6" class="empty"><strong>读取任务失败</strong>${esc(e.message)}</td></tr>`; } }
+    }
+    function renderJobs() {
+      const body = $("jobs-body");
+      if (!state.jobs.length) { body.innerHTML = `<tr><td colspan="6" class="empty"><strong>还没有任务</strong>用左侧表单创建第一条真实端到端评测。</td></tr>`; return; }
+      body.innerHTML = state.jobs.map(job => {
+        const p = progressOf(job), u = job.usage || {}, params = job.params || {};
+        const canCancel = job.status === "queued" || job.status === "running";
+        const canResume = job.status === "failed" || job.status === "cancelled";
+        return `<tr data-id="${esc(job.id)}" class="${state.selected === job.id ? "selected" : ""}"><td><div class="job-id">${esc(job.id)}</div><div class="small muted">${esc(job.kind)}</div></td><td>${statusPill(job.status)}<div class="small muted mono" style="margin-top:3px">${esc(params.scope || "—")}</div></td><td><div class="small mono">${job.progress_completed || 0} / ${job.progress_total || "?"}</div><div class="progress"><i style="width:${p}%"></i></div></td><td><div class="small mono">${fmtNum(u.attempts || 0)} / ${fmtNum(job.max_network_calls)} 次调用</div><div class="small muted mono">${fmtNum(u.committed_tokens || 0)} / ${fmtNum(job.max_total_tokens)} token</div></td><td class="small muted nowrap">${esc(fmtTime(job.created_at))}</td><td><div class="actions"><button class="btn small ghost" data-action="view" data-id="${esc(job.id)}" type="button">查看</button>${canCancel ? `<button class="btn small danger" data-action="cancel" data-id="${esc(job.id)}" type="button">取消</button>` : ""}${canResume ? `<button class="btn small" data-action="resume" data-id="${esc(job.id)}" type="button">续跑</button>` : ""}</div></td></tr>`;
+      }).join("");
+    }
+    async function refreshSelected(forceItems = true) {
+      const id = state.selected; if (!id) return;
+      try {
+        const detail = await api(`/api/studio/jobs/${encodeURIComponent(id)}`); state.detail = detail; renderDetail();
+        const signature = (detail.job ? detail.job.status + "|" + detail.job.progress_completed + "|" + detail.job.updated_at : "") + "|" + (forceItems ? Date.now() : "");
+        if (forceItems || signature !== state.itemsSignature) { state.itemsSignature = signature; const items = await api(`/api/studio/jobs/${encodeURIComponent(id)}/items`); buildRows(items.items || []); renderCases(); }
+      } catch (e) { toast("读取详情失败：" + e.message, true); }
+    }
+    function selectJob(id) { state.selected = id; state.itemsSignature = ""; $("detail-panel").hidden = false; renderJobs(); refreshSelected(true); $("detail-panel").scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+    function renderDetail() {
+      const detail = state.detail; if (!detail || !detail.job) return; const job = detail.job, u = job.usage || {}, gen = (job.result && job.result.summary) || null;
+      $("detail-job-id").textContent = job.id; $("detail-subtitle").textContent = `${job.kind} · ${(job.params || {}).scope || ""} · 创建 ${fmtTime(job.created_at)}`;
+      const badge = $("detail-status"); const [label, cls] = STATUS[job.status] || [job.status, "gray"]; badge.textContent = label; badge.className = "pill " + cls;
+      $("detail-progress-text").textContent = `完成 ${job.progress_completed || 0}/${job.progress_total || "?"}` + (job.resume_count ? ` · 续跑 ${job.resume_count} 次` : ""); $("detail-progress-bar").style.width = progressOf(job) + "%";
+      $("detail-error").hidden = !job.error; $("detail-error").textContent = job.error ? "任务信息：" + job.error : "";
+      $("export-actions").innerHTML = `<a class="btn small ghost" href="/api/studio/jobs/${esc(job.id)}/export?format=json" download>导出 JSON</a><a class="btn small ghost" href="/api/studio/jobs/${esc(job.id)}/export?format=csv" download>CSV</a><a class="btn small ghost" href="/api/studio/jobs/${esc(job.id)}/export?format=markdown" download>Markdown</a>`;
+      const usageHtml = [["网络调用", `${fmtNum(u.attempts || 0)} / ${fmtNum(job.max_network_calls)}`], ["已结算 token", fmtNum(u.total_tokens || 0)], ["预算占用 token", `${fmtNum(u.committed_tokens || 0)} / ${fmtNum(job.max_total_tokens)}`], ["输入 / 输出 token", `${fmtNum(u.prompt_tokens || 0)} / ${fmtNum(u.completion_tokens || 0)}`], ["失败未知调用", fmtNum(u.failed_unknown_attempts || 0)], ["估算费用", u.pricing_configured ? Number(u.estimated_cost || 0).toFixed(4) : "未配置单价 · 不报告金额"]];
+      $("detail-usage").innerHTML = usageHtml.map(([k, v]) => `<div class="usage-box"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join("");
+      if (gen) {
+        const s = gen; const closed = s.answer_correctness.closed_form_deterministic, open = s.answer_correctness.open_ended_same_model_llm_judge, nullr = s.abstention.null_abstain_recall, ground = s.groundedness_llm_judged;
+        const cards = [["有效生成", `${s.generation.valid_outputs}/${s.sample.total}`, `错误 ${s.generation.errors} · schema ${fmtPct(s.generation.schema_valid_rate_within_valid)}`], ["null 正确拒答", fmtPct(nullr.rate), `${nullr.numerator}/${nullr.denominator} 条 null`], ["闭式 Yes/No 规则", fmtPct(closed.rate), `${closed.numerator}/${closed.denominator} · 透明规则`], ["开放题（同模型裁判）", fmtPct(open.rate), `${open.numerator}/${open.denominator} · 有偏风险`], ["引用编号合法", fmtPct(s.citation_validity_deterministic.rate), `${s.citation_validity_deterministic.numerator}/${s.citation_validity_deterministic.denominator} 已作答可答`], ["逐 claim 有支持", fmtPct(ground.rate), `${ground.numerator}/${ground.denominator} 仅可评分子集`]];
+        $("detail-metrics").innerHTML = cards.map(([label, value, sub]) => `<div class="metric-card"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="sub">${esc(sub)}</div></div>`).join("");
+        $("detail-truth").textContent = `模型 ${s.usage ? "" : ""}${job.result.run_metadata ? (job.result.run_metadata.model || "") : ""} · ${job.result.run_metadata ? (job.result.run_metadata.evidence_policy || "") : ""}`;
+      } else { $("detail-metrics").innerHTML = `<div class="metric-card"><div class="label">任务尚未完成</div><div class="value" style="font-size:16px">结果汇总生成后显示</div><div class="sub">已完成条目已持久化，可在下方查看或结束后导出部分结果。</div></div>`; $("detail-truth").textContent = "summary 只在任务完成后写入 result；运行中的条目已逐条落库。"; }
+      $("events-list").innerHTML = (detail.events || []).slice(-40).reverse().map(ev => `<div class="event"><span class="when">${esc(fmtTime(ev.at_utc).split(" ").pop() || "")}</span><span class="what"><span class="pill ${ev.level === "warning" ? "warn" : ev.level === "error" ? "bad" : "gray"}" style="padding:1px 6px;font-size:10px">${esc(ev.event_type)}</span> ${esc(ev.message)}</span></div>`).join("") || `<span class="small muted">暂无事件</span>`;
+      if (job.status === "queued" || job.status === "running") {
+        // Lightweight polling while the selected task is active.
+        clearTimeout(renderDetail.timer); renderDetail.timer = setTimeout(() => { if (state.selected === job.id) refreshSelected(true); }, 1800);
+      }
+    }
+    function normalizeLabel(text) { const t = String(text || "").trim().toLowerCase(); const m = t.match(/^(yes|no)\b/); if (m) return m[1]; const c = t.replace(/[\s.!?:;,_-]+/g, ""); if (["true", "affirmative", "correct"].includes(c)) return "yes"; if (["false", "negative", "incorrect"].includes(c)) return "no"; return t; }
+    function buildRows(items) {
+      const generated = items.filter(i => i.stage === "generated"); const judged = {};
+      for (const i of items) if (i.stage === "judged") judged[i.item_key] = { ...(i.result || {}), ...((i.result || {}).parsed || {}) };
+      state.rows = generated.map(item => {
+        const r = item.result || {}, gen = r.generation || {}, judge = judged[item.item_key] || {}, type = r.question_type || ""; const answer = String(gen.answer || ""); const refused = r.effective_refused === true; const answerable = !!r.answerable; const parseError = r.parse_error || ""; const apiError = r.error || ""; const judgeError = judge.judge_error || ""; const judgeParsed = !!(judge && typeof judge.answer_correct === "boolean");
+        let verdict = "—", bad = false, verdictCls = "gray";
+        if (apiError) { verdict = "生成调用失败"; bad = true; verdictCls = "bad"; }
+        else if (parseError) { verdict = "JSON/schema 失败"; bad = true; verdictCls = "bad"; }
+        else if (!answerable) { if (refused) { verdict = "正确拒答"; verdictCls = "good"; } else { verdict = "应拒答却作答"; bad = true; verdictCls = "bad"; } }
+        else if (refused) { verdict = "可答却误拒答"; bad = true; verdictCls = "bad"; }
+        else {
+          const gold = normalizeLabel(r.gold_answer); const closed = ["yes", "no"].includes(gold);
+          if (closed) { const correct = normalizeLabel(answer) === gold; verdict = correct ? "Yes/No 答对" : "Yes/No 答错"; bad = !correct; verdictCls = correct ? "good" : "bad"; }
+          else if (judgeError) { verdict = "裁判失败"; bad = true; verdictCls = "warn"; }
+          else if (judgeParsed) { verdict = judge.answer_correct ? "裁判：答对" : "裁判：答错"; bad = !judge.answer_correct; verdictCls = judge.answer_correct ? "good" : "bad"; }
+          else { verdict = "等待裁判"; bad = true; verdictCls = "warn"; }
+        }
+        return { ...r, _itemStatus: item.status, _gen: gen, _judge: judge, _answer: answer, _verdict: verdict, _bad: bad, _verdictCls: verdictCls, _refused: refused, _type: type };
+      }).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    }
+    function filteredRows() {
+      const filter = $("trace-filter").value, q = $("trace-search").value.trim().toLowerCase();
+      return state.rows.filter(r => {
+        if (filter === "problem" && !r._bad) return false;
+        if (filter === "answerable" && !r.answerable) return false;
+        if (filter === "null" && r.answerable) return false;
+        if (filter === "error" && !(r.error || r.parse_error)) return false;
+        if (q && !(`${r.id} ${r.query || ""}`.toLowerCase().includes(q))) return false;
+        return true;
+      });
+    }
+    function renderCases() {
+      const rows = filteredRows(), body = $("cases-body"); $("trace-count").textContent = `显示 ${rows.length} / ${state.rows.length} 条`;
+      if (!state.rows.length) { body.innerHTML = `<tr><td colspan="5" class="empty">还没有已落库的用例结果。</td></tr>`; return; }
+      if (!rows.length) { body.innerHTML = `<tr><td colspan="5" class="empty">当前筛选没有匹配用例。</td></tr>`; return; }
+      body.innerHTML = rows.map(r => {
+        const gen = r._gen, usage = gen.prompt_tokens || gen.completion_tokens ? `${fmtNum((gen.prompt_tokens || 0) + (gen.completion_tokens || 0))} tok` : "—"; const ms = typeof gen.latency_ms === "number" ? Math.round(gen.latency_ms) + " ms" : "—";
+        return `<tr data-case="${esc(r.id)}"><td class="mono nowrap">${esc(r.id)}</td><td class="nowrap">${esc(TYPE_LABEL[r._type] || r._type)}</td><td class="answer-cell" title="${esc(r._answer)}">${esc(r._answer || (r.error ? "（调用失败）" : "—"))}</td><td><span class="pill ${r._verdictCls}" style="font-size:11px">${esc(r._verdict)}</span></td><td class="small muted nowrap">${esc(usage)} · ${esc(ms)}</td></tr>`;
+      }).join("");
+    }
+    function openTrace(id) {
+      const raw = state.rows.find(r => r.id === id); if (!raw) return; const gen = raw._gen || {}, judge = raw._judge || {}, judgeParsed = typeof judge.answer_correct === "boolean";
+      $("drawer-subtitle").textContent = `${id} · ${raw._type || ""} · ${raw.answerable ? "可回答" : "null / 不可回答"} · item ${raw._itemStatus || ""}`;
+      const claims = Array.isArray(gen.claims) ? gen.claims : [];
+      const passages = Array.isArray(raw.passages) ? raw.passages : [];
+      const retrieval = raw.retrieval || {};
+      const judgeHtml = judgeParsed ? `<div class="answer-box ${judge.answer_correct && judge.all_claims_supported !== false ? "" : "fail"}">answer_correct = ${esc(judge.answer_correct)} · claims_supported = ${esc(JSON.stringify(judge.claims_supported || []))}</div><p class="small muted" style="margin:7px 0 0">裁判理由：${esc(judge.rationale || "（未提供）")} · 模型 ${esc(judge.model || "—")}</p>` : `<div class="answer-box fail">${esc(judge.judge_error || gen.parse_error || raw.error || (raw.answerable && !raw._refused ? "裁判尚未返回" : "该用例不需要裁判调用（规则判定）"))}</div>`;
+      $("drawer-body").innerHTML = `
+        <div class="trace-question">${esc(raw.query || "")}</div>
+        <div class="trace-section"><h3>最终交付给用户的答案</h3><div class="answer-box ${raw._bad ? "fail" : ""}">${esc(raw._answer || "（没有生成答案）")}</div><p class="small muted" style="margin:6px 0 0">判定：${esc(raw._verdict)} · refused=${esc(gen.refused)} · effective_refused=${esc(raw.effective_refused)}</p></div>
+        <div class="trace-section"><h3>评测金标（仅评分侧可见，从未进入生成提示）</h3><dl class="kv"><dt>Gold answer</dt><dd>${esc(raw.gold_answer || "—")}</dd><dt>抽取证据篇数</dt><dd>${passages.length}</dd><dt>生成 usage</dt><dd>${fmtNum(gen.prompt_tokens || 0)} 输入 + ${fmtNum(gen.completion_tokens || 0)} 输出 token${gen.finish_reason ? ` · finish_reason=${esc(gen.finish_reason)}` : ""}</dd><dt>原始错误</dt><dd>${esc(raw.error || gen.parse_error || "无")}</dd></dl></div>
+        <div class="trace-section"><h3>逐 claim 与证据编号（生成原文解析）</h3>${claims.length ? claims.map((c, i) => `<div class="claim"><span class="idx">${i + 1}</span><div>${esc(c.text)} <span class="pill teal" style="font-size:11px;margin-left:4px">${esc((c.passage_ids || []).join(", ") || "未引用")}</span></div></div>`).join("") : `<p class="small muted">无 claim（拒答或未成功解析）。</p>`}</div>
+        <div class="trace-section"><h3>裁判结果（同模型 deepseek-flash，非人工金标）</h3>${judgeHtml}${judgeParsed && Array.isArray(judge.claims_supported) ? `<p class="small" style="margin:7px 0 0">逐 claim 支持：${judge.claims_supported.map((ok, i) => `<span class="pill ${ok ? "good" : "bad"}" style="font-size:11px;margin-right:4px">#${i + 1} ${ok ? "有支持" : "无支持"}</span>`).join("")}</p>` : ""}</div>
+        <div class="trace-section"><h3>本次实际抽到的证据段落（TOP-5 BM25 文档内选句）</h3>${passages.map(p => `<div class="passage"><div class="passage-head"><span class="pill blue" style="font-size:11px">${esc(p.passage_id)}</span><strong>${esc(p.title || p.doc_id)}</strong><span>${esc(p.published_at || "日期未知")}</span><span>doc_rank ${esc(p.doc_rank)}</span><span>overlap ${esc(p.query_overlap_tokens)}</span></div><div class="passage-text">${esc(p.text)}</div></div>`).join("") || `<p class="small muted">没有证据段落。</p>`}</div>
+        <div class="trace-section"><h3>检索诊断（不当作最终答案正确率）</h3><p class="small muted">检索 Top-5 文档：${esc((retrieval.top_doc_ids || []).join(" → ") || "—")}</p><p class="small muted">Gold evidence 文档（仅诊断）：${esc((retrieval.gold_doc_ids_for_diagnostic_only || []).join(", ") || "—")}</p></div>
+        <div class="trace-section"><details><summary class="small" style="cursor:pointer">查看模型原始 JSON 文本</summary><pre style="white-space:pre-wrap;word-break:break-word;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:10px;font-size:12px">${esc(gen.raw_content || judge.raw_content || "（无）")}</pre></details></div>`;
+      $("trace-drawer").hidden = false; $("drawer-backdrop").hidden = false; $("trace-drawer").focus();
+    }
+    function closeTrace() { $("trace-drawer").hidden = true; $("drawer-backdrop").hidden = true; }
+    async function createJob(event) {
+      event.preventDefault(); if (state.busy) return; state.busy = true; const btn = $("create-job-btn"); btn.disabled = true; btn.textContent = "正在入队…";
+      const scope = $("job-scope").value; const payload = { kind: "multihop_e2e", scope, max_network_calls: Number($("job-max-calls").value), max_total_tokens: Number($("job-max-tokens").value), max_retries: 2, idempotency_key: "ui-" + crypto.randomUUID() };
+      if (scope === "ids") { payload.ids = $("job-ids").value.split(/[\s,，;；]+/).map(x => x.trim()).filter(Boolean); if (!payload.ids.length) { toast("请填写至少一个 MH-Qxxxx 用例编号", true); btn.disabled = false; btn.textContent = "创建真实评测任务 →"; state.busy = false; return; } }
+      try {
+        const job = await api("/api/studio/jobs", { method: "POST", body: JSON.stringify(payload) }); toast(`任务已入队：${job.id}`); $("job-ids").value = ""; await loadJobs(); selectJob(job.id);
+      } catch (e) { toast("创建失败：" + e.message, true); }
+      finally { state.busy = false; btn.disabled = false; btn.textContent = "创建真实评测任务 →"; }
+    }
+    async function jobAction(action, id) {
+      if (action === "view") { selectJob(id); return; }
+      try { const job = await api(`/api/studio/jobs/${encodeURIComponent(id)}/${action}`, { method: "POST" }); toast(action === "cancel" ? (job.status === "cancelled" ? "已取消" : "已请求取消，任务会在当前步骤结束后停止") : "已重新入队，将跳过已完成阶段"); await loadJobs(); selectJob(id); }
+      catch (e) { toast("操作失败：" + e.message, true); }
+    }
+    $("job-form").addEventListener("submit", createJob); $("gate-form").addEventListener("submit", saveGate); $("job-scope").addEventListener("change", onScopeChange);
+    $("refresh-jobs").addEventListener("click", () => loadJobs(false)); $("gate-note").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("gate-form").requestSubmit(); } });
+    $("jobs-body").addEventListener("click", (event) => { const button = event.target.closest("button[data-action]"); if (button) { event.stopPropagation(); jobAction(button.dataset.action, button.dataset.id); return; } const row = event.target.closest("tr[data-id]"); if (row) selectJob(row.dataset.id); });
+    $("cases-body").addEventListener("click", (event) => { const row = event.target.closest("tr[data-case]"); if (row) openTrace(row.dataset.case); });
+    $("trace-filter").addEventListener("change", renderCases); $("trace-search").addEventListener("input", renderCases);
+    $("drawer-close").addEventListener("click", closeTrace); $("drawer-backdrop").addEventListener("click", closeTrace); document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeTrace(); });
+    onScopeChange(); loadHealth(); loadGate(); loadJobs(); setInterval(() => loadJobs(true), 2500);
+  })();
+  </script>
+</body>
+</html>
