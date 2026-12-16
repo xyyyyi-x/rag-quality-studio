@@ -1,10 +1,12 @@
 # RAG Quality Studio
 
+[![offline-ci](https://github.com/xyyyyi-x/rag-quality-studio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/xyyyyi-x/rag-quality-studio/actions/workflows/ci.yml)
+
 > 基于 **DeepEval 4.3.7** 二次开发的企业知识库 RAG 中文质量评测与回归平台（AI测试开发实习作品集 MVP）。
 
 > **公网只读报告（v1真实运行）**：https://xyyyyi-x.github.io/rag-quality-studio/
 >
-> **v2强化进行中**：已接入真实 MultiHop-RAG、完成多组负向消融、76条Agent三轮真实重复与轨迹审计、本地只读Web控制台；在线交互平台、真实RAG端到端生成评测、多裁判/独立人工一致性、异步持久化引擎、Docker/CI授权及视频仍待完成。未完成项不应写进当前简历。详见 `docs/v2-roadmap.md`。
+> **v2强化进行中**：已接入真实 MultiHop-RAG、完成多组负向消融、76条Agent三轮真实重复与轨迹审计、本地只读Web控制台，并启用GitHub Actions离线CI；在线交互平台、真实RAG端到端生成评测、多裁判/独立人工一致性、异步持久化引擎、Docker及视频仍待完成。CI仅覆盖无密钥的离线测试，不代表其余v2目标完成；未完成项不应写进当前简历。详见 `docs/v2-roadmap.md`。
 
 用一个虚构公司的员工制度知识库，对两版 RAG 进行 **真实 `deepseek-flash` 生成 + DeepEval 原生四项 LLM-as-a-Judge + 自研五项确定性规则指标 + 版本对比 + 质量门禁 + 可视化报告**。
 
@@ -44,7 +46,7 @@
 - DeepEval裁判调用中偶发空/非法JSON：原始终止结果各有一个Faithfulness裁判异常。新增 **JSON格式修复重试** 后只补跑失败指标（`repair-native`）；候选一次仍因输出预算不足为空，增大裁判`max_tokens`后修复成功。最终四项原生指标每项n=48、errors=0；生成回答和延迟统计保留原值。
 - 人工复核发现RAG-026只询问“密码至少多少位、多久换一次”，最初却把未询问的“不得与最近5次相同”列入必含事实，导致两版都被误扣分。修正该条`required_facts`仅保留“12位”“90天”后，使用已保存真实输出离线重算规则指标，不重新调用模型、不修改任何原生裁判分数；修正记录保存在两版运行JSON的`annotation_review_history`。
 - 初始V1/V2输出Token：生成提示Token合计15666→24551，补全Token合计6755→5590（含少量真实历史缓存请求的输入规模；候选提示更长但输出更短）。新生成请求的墙钟P50约732→632ms、P95约1048→1034ms，仅作工程观测，不是受控性能基准。裁判也会消耗Token：两版各自真实调用数百次，未配置单价所以报告不编造金额，只记录真实Token。
-- `.env`仅本机使用，`.gitignore`排除；Git跟踪文件与报告中不含API密钥。开发机Docker守护进程未启动，Dockerfile是可选交付，**未声称容器实测通过**；实际验证路径为本地Python3.12虚拟环境和GitHub Actions配置。
+- `.env`仅本机使用，`.gitignore`排除；Git跟踪文件与报告中不含API密钥。开发机Docker守护进程未启动，Dockerfile是可选交付，**未声称容器实测通过**；实际验证路径为本地Python3.12虚拟环境和GitHub Actions无密钥离线CI。
 
 ## 项目做什么
 
@@ -151,18 +153,18 @@ datasets/knowledge_base/ 12篇虚构中文制度（仅演示，不是任何真�
 datasets/eval/rag_eval_v1.jsonl 60条评测集
 reports/runs/           baseline.json / candidate.json（完整真实证据链）
 reports/                comparison.json / gate_result.json / summary.md / report.html
-tests/                  38个离线测试（不调用付费模型）
+tests/                  155个离线测试（不调用付费模型）
 docs/                   设计、实现计划、架构、面试与简历素材
 .github/workflows/ci.yml 离线CI，无密钥无付费调用
 ```
 
 ## 测试与验证
 
-- **38 passed**：分块/标注完整性；检索基线与候选的证据召回/MRR、候选修复RAG-010、裁剪边界；5个自研指标正常/错误/边界；JSON解析；缓存键与离线命中；Mock全流程无网络；门禁通过/失败/缺失；Markdown/HTML报告；裁判非法JSON修复重试。
+- **155 passed**（2026-12-16本机离线套件）：覆盖分块/标注完整性；检索基线与候选的证据召回/MRR、候选修复RAG-010、裁剪边界；5个自研指标正常/错误/边界；JSON解析；缓存键与离线命中；Mock全流程无网络；门禁通过/失败/缺失；Markdown/HTML报告；裁判非法JSON修复重试；以及v2真实检索、Agent工具/安全与只读Web控制台相关测试。全部不调用付费模型。
 - `check-config`：密钥存在但隐藏、模型名、12篇/62chunk/60题/48+12统计。
 - 真实API成功：每版生成60条结构化回答（含少量此前真实smoke响应缓存命中），原生裁判每项最终n=48、errors=0，生成错误0。
 - HTML报告自包含，无外部CDN；重放报告只读已保存结果，不再产生API费用。
-- CI脚本只运行离线测试；本环境未启动Docker daemon，Dockerfile未实测。
+- GitHub Actions离线CI只运行`compileall`、`check-config`及无密钥的pytest单元/Mock集成测试，不调用付费模型；真实DeepSeek评测结果来自本机实跑。开发机Docker daemon未启动，Dockerfile未实测。
 
 ## 文档与作品集素材
 

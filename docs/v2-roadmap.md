@@ -57,4 +57,4 @@
 
 - v1真实结果与`.cache`（855个API响应缓存文件）保留；公开仓库重建时曾因`--orphan`误带`.env`等开发文件，已立即删除误推仓库、从本地提交对象恢复缓存、清除本地坏对象并重建无父干净提交；新公开仓库只包含经过扫描的源码/文档/报告，共59个文件。
 - 该事件再次说明此前对话中出现的DeepSeek密钥应立即在控制台轮换；本仓库任何时点均不应保存真实key。
-- GitHub账号已认证，但OAuth token缺少`workflow` scope，Actions文件暂存`ci/github-actions-ci.yml`模板；需用户本机执行一次`gh auth refresh -h github.com -s workflow`授权后移回`.github/workflows/ci.yml`以启用公开绿色CI。
+- 2026-12-16：已执行`gh auth refresh -h github.com -s workflow`完成浏览器设备授权，GitHub CLI token现已包含`workflow` scope；离线CI已从暂存模板移回`.github/workflows/ci.yml`并启用GitHub Actions。该CI只验证无密钥离线套件，不代表真实API评测、Docker实测或v2最终交付已完成。
