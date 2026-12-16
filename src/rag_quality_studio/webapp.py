@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 from . import __version__
 from .config import ROOT as PROJECT_ROOT
 from .gate import METRIC_LABELS, compare_runs, evaluate_gate
-from .multihop_e2e import SCOPES, create_e2e_job, judge_result_for, render_markdown, summarize_e2e
+from .multihop_e2e import E2E_VARIANTS, SCOPES, create_e2e_job, judge_result_for, render_markdown, summarize_e2e
 from .report import case_issues
 from .studio_store import (
     BudgetExceeded,
@@ -64,6 +64,7 @@ class CreateJobRequest(BaseModel):
     max_total_tokens: int = Field(default=200_000, ge=1, le=2_000_000)
     max_retries: int = Field(default=2, ge=0, le=3)
     min_call_interval_seconds: float = Field(default=0.5, ge=0.0, le=5.0)
+    variant: str = "v1.1"
     idempotency_key: str | None = Field(default=None, max_length=120)
 
 
@@ -579,6 +580,8 @@ def create_app(
             raise HTTPException(status_code=422, detail="当前交互任务仅支持 multihop_e2e 真实端到端评测")
         if payload.scope not in SCOPES:
             raise HTTPException(status_code=422, detail=f"scope 必须是 {sorted(SCOPES)} 之一")
+        if payload.variant not in E2E_VARIANTS:
+            raise HTTPException(status_code=422, detail=f"variant 必须是 {sorted(E2E_VARIANTS)} 之一")
         if payload.scope == "ids" and not payload.ids:
             raise HTTPException(status_code=422, detail="scope=ids 时必须提供 ids")
         if payload.ids and any(not re.fullmatch(r"MH-Q\d{4}", item) for item in payload.ids):
@@ -593,6 +596,7 @@ def create_app(
                 idempotency_key=payload.idempotency_key,
                 max_retries=payload.max_retries,
                 min_call_interval_seconds=payload.min_call_interval_seconds,
+                variant=payload.variant,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc

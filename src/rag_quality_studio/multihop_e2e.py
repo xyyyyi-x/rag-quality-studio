@@ -52,6 +52,20 @@ CONFIG_NAME = "grounded_multihop_v1"
 SCOPES = {"smoke_4", "dev_8", "e2e_160", "ids"}
 GENERATION_MAX_TOKENS = 1200
 JUDGE_MAX_TOKENS = 1600
+# v1.1 is the user-approved, preregistered output-budget-only revision. All
+# other protocol fields are shared with v1; see the preregistration document.
+E2E_VARIANTS: dict[str, dict[str, Any]] = {
+    "v1": {
+        "protocol": CONFIG_NAME,
+        "generation_max_tokens": GENERATION_MAX_TOKENS,
+        "judge_max_tokens": JUDGE_MAX_TOKENS,
+    },
+    "v1.1": {
+        "protocol": "grounded_multihop_v1_1_budget_revision",
+        "generation_max_tokens": 2400,
+        "judge_max_tokens": 3200,
+    },
+}
 
 GENERATION_SYSTEM = """You are a careful multi-hop question answering assistant.
 Answer ONLY from the numbered evidence passages supplied by the user. Do not use outside knowledge. The passages were selected automatically from retrieved news documents and may be incomplete, noisy, or irrelevant.
@@ -723,7 +737,9 @@ def judge_result_for(case: dict[str, Any], generation: dict[str, Any], passages:
     }
 
 
-def summarize_e2e(results: Sequence[dict[str, Any]], *, usage: dict[str, Any] | None = None) -> dict[str, Any]:
+def summarize_e2e(
+    results: Sequence[dict[str, Any]], *, usage: dict[str, Any] | None = None, protocol: str = CONFIG_NAME
+) -> dict[str, Any]:
     usable = [r for r in results if isinstance(r, dict) and r.get("id")]
     valid = [r for r in usable if r.get("generation") and not r.get("error")]
     null_rows = [r for r in valid if not r.get("answerable")]
@@ -771,7 +787,7 @@ def summarize_e2e(results: Sequence[dict[str, Any]], *, usage: dict[str, Any] | 
     answered_answerable = [r for r in answerable_rows if not looks_like_insufficient(r["generation"].get("answer", ""), r["generation"].get("refused", False))]
     summary = {
         "schema_version": "1.0",
-        "protocol": CONFIG_NAME,
+        "protocol": protocol,
         "created_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "sample": {
             "total": len(usable),
@@ -838,6 +854,10 @@ def run_multihop_e2e(
         raise StudioError(f"任务类型不是 multihop_e2e：{job['kind']}")
     params = job.get("params") or {}
     scope = str(params.get("scope") or "e2e_160")
+    variant_name = str(params.get("variant") or "v1")
+    if variant_name not in E2E_VARIANTS:
+        raise StudioError(f"未知评测版本：{variant_name}")
+    variant = E2E_VARIANTS[variant_name]
     docs = load_public_corpus()
     queries = load_public_queries(docs)
     manifest = load_manifest()
@@ -858,7 +878,7 @@ def run_multihop_e2e(
         job_id,
         "run_started",
         f"开始/续跑 {scope}：{len(cases)} 条；模型 {settings.model}；预算 {job['max_network_calls']} 次调用/{job['max_total_tokens']} token",
-        data={"scope": scope, "n": len(cases), "config": CONFIG_NAME},
+        data={"scope": scope, "n": len(cases), "config": variant["protocol"], "variant": variant_name},
     )
 
     results: list[dict[str, Any]] = []
@@ -897,7 +917,7 @@ def run_multihop_e2e(
                 stage="generate",
                 model=settings.model,
                 temperature=0.0,
-                max_tokens=GENERATION_MAX_TOKENS,
+                max_tokens=int(variant["generation_max_tokens"]),
                 json_mode=True,
             )
             parsed, parse_error = parse_generation(call.content)
@@ -963,7 +983,7 @@ def run_multihop_e2e(
                     stage="judge",
                     model=settings.effective_judge_model,
                     temperature=0.0,
-                    max_tokens=JUDGE_MAX_TOKENS,
+                    max_tokens=int(variant["judge_max_tokens"]),
                     json_mode=True,
                 )
                 parsed, jerr = parse_judge(call.content, len(gen.get("claims") or []))
@@ -1004,19 +1024,22 @@ def run_multihop_e2e(
         )
 
     usage = store.usage(job_id)
-    summary = summarize_e2e(results, usage=usage)
+    summary = summarize_e2e(results, usage=usage, protocol=str(variant["protocol"]))
     output_path = params.get("output_path")
     report = {
         "schema_version": "1.0",
         "job_id": job_id,
-        "protocol": CONFIG_NAME,
+        "protocol": variant["protocol"],
+        "variant": variant_name,
         "run_metadata": {
             "created_at_utc": _now(),
             "model": settings.model,
             "judge_model": settings.effective_judge_model,
             "temperature": 0.0,
-            "max_tokens": GENERATION_MAX_TOKENS,
-            "judge_max_tokens": JUDGE_MAX_TOKENS,
+            "variant": variant_name,
+            "variant_note": "v1.1 is an exploratory output-budget-only revision after observing v1 truncation; not a replacement for v1",
+            "max_tokens": int(variant["generation_max_tokens"]),
+            "judge_max_tokens": int(variant["judge_max_tokens"]),
             "retrieval": "PublicBM25Retriever title_weight=1, top_k=5",
             "evidence_policy": "top-5 BM25 docs; query-only global sentence ranking with corpus IDF, light stemming and title discount; max 4/doc, 12 total, 18000 chars; gold never enters generation prompt",
             "scope": scope,
@@ -1058,6 +1081,7 @@ def create_e2e_job(
     output_path: str | None = None,
     max_retries: int = 2,
     min_call_interval_seconds: float = 0.5,
+    variant: str = "v1.1",
 ) -> dict[str, Any]:
     if scope not in SCOPES:
         raise ValueError(f"不支持的评测范围：{scope}")
@@ -1067,8 +1091,13 @@ def create_e2e_job(
         raise ValueError("max_total_tokens 必须在 1-2000000 之间")
     if not 0.0 <= float(min_call_interval_seconds) <= 5.0:
         raise ValueError("min_call_interval_seconds 必须在 0-5 之间")
+    if variant not in E2E_VARIANTS:
+        raise ValueError(f"不支持的评测版本：{variant}")
     params: dict[str, Any] = {
-        "scope": scope, "config": CONFIG_NAME, "max_retries": max(0, min(int(max_retries), 3)),
+        "scope": scope, "config": E2E_VARIANTS[variant]["protocol"], "variant": variant,
+        "generation_max_tokens": E2E_VARIANTS[variant]["generation_max_tokens"],
+        "judge_max_tokens": E2E_VARIANTS[variant]["judge_max_tokens"],
+        "max_retries": max(0, min(int(max_retries), 3)),
         "min_call_interval_seconds": float(min_call_interval_seconds),
     }
     if scope == "ids":
@@ -1091,10 +1120,15 @@ def create_e2e_job(
 def render_markdown(report: dict[str, Any]) -> str:
     s = report["summary"]
     u = s.get("usage") or {}
+    is_v11 = report.get("variant") == "v1.1" or "v1_1" in str(report.get("protocol") or "")
     lines = [
-        "# MultiHop-RAG 真实 RAG 端到端评测 v1",
+        "# MultiHop-RAG 真实 RAG 端到端评测 v1.1（输出预算修订版）" if is_v11 else "# MultiHop-RAG 真实 RAG 端到端评测 v1",
         "",
         f"> 模型：`{report['run_metadata']['model']}`；样本：已冻结 `e2e_eval` / dev 冒烟范围见元数据；单套预注册 strict-grounded 流程。",
+        *([
+            ">",
+            "> **性质：看过v1的16条截断后、用户批准的探索性工程修订复跑；仅将生成max_tokens 1200→2400、同模型裁判1600→3200，其余提示/检索/证据/样本不变。不是独立confirmatory test，不替代并保留v1全部分项结果与失败。**",
+        ] if is_v11 else []),
         "",
         "## 结果总览（分母固定，失败保留）",
         "",

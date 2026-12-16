@@ -169,6 +169,7 @@ def cmd_e2e(args: argparse.Namespace) -> int:
         output_path=str(output),
         max_retries=args.max_retries,
         min_call_interval_seconds=args.min_interval_seconds,
+        variant=args.variant,
     )
     print(f"e2e job queued: {job['id']} scope={scope} cases={len(cases)} caps={args.max_calls} calls / {args.max_tokens} tokens", flush=True)
     print(f"report target: {output}", flush=True)
@@ -243,6 +244,7 @@ def build_parser() -> argparse.ArgumentParser:
     rc.set_defaults(func=cmd_recompute_custom)
     e2e = sub.add_parser("e2e", help="run/resume real MultiHop-RAG end-to-end evaluation with persistent budget ledger")
     e2e.add_argument("--scope", default="smoke_4", choices=["smoke_4", "dev_8", "e2e_160", "ids"])
+    e2e.add_argument("--variant", default="v1.1", choices=["v1", "v1.1"], help="v1.1 is the approved output-budget-only revision; v1 reproduces original budgets")
     e2e.add_argument("--ids", default="", help="comma-separated MH-Qxxxx ids when --scope ids")
     e2e.add_argument("--max-calls", type=int, default=24, help="hard cap on real network attempts")
     e2e.add_argument("--max-tokens", type=int, default=120000, help="hard token budget; failed attempts keep conservative reservation")

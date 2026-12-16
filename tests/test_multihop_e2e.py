@@ -8,6 +8,7 @@ import pytest
 from rag_quality_studio.config import Settings
 from rag_quality_studio.multihop_e2e import (
     BudgetedLLM,
+    E2E_VARIANTS,
     JUDGE_SYSTEM,
     RawCall,
     RetryableLLMError,
@@ -49,6 +50,18 @@ def test_frozen_scopes_are_balanced_and_dev_smoke_never_reads_test(tmp_path):
     assert all(manifest["queries"][c["id"]]["e2e_eval"] is False for c in smoke + dev8)
     with pytest.raises(ValueError):
         select_cases(scope="ids", ids=["NOT-A-REAL-ID"])
+
+
+def test_v11_variant_only_changes_output_budgets_and_is_labelled_exploratory(tmp_path):
+    assert E2E_VARIANTS["v1"] == {"protocol": "grounded_multihop_v1", "generation_max_tokens": 1200, "judge_max_tokens": 1600}
+    assert E2E_VARIANTS["v1.1"]["generation_max_tokens"] == 2400
+    assert E2E_VARIANTS["v1.1"]["judge_max_tokens"] == 3200
+    assert E2E_VARIANTS["v1.1"]["protocol"] != E2E_VARIANTS["v1"]["protocol"]
+    with pytest.raises(ValueError):
+        # Validation happens before create_job; invalid variant never gets a job id.
+        from rag_quality_studio.studio_store import StudioStore
+        from rag_quality_studio.multihop_e2e import create_e2e_job
+        create_e2e_job(StudioStore(tmp_path / "invalid.sqlite"), scope="smoke_4", variant="v9")
 
 
 def test_evidence_selection_uses_only_query_and_docs_and_generation_excludes_gold():
