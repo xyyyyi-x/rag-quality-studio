@@ -1,0 +1,93 @@
+{
+ "protocol": "RQS-MultiHop-v2.0",
+ "split": "dev only (639); test not consulted",
+ "model": "BAAI/bge-small-en-v1.5 fastembed ONNX CPU max_length512",
+ "results": {
+  "dense_bge_small": {
+   "3": {
+    "mean_evidence_recall": 0.471,
+    "all_evidence_hit_rate": 0.1702,
+    "mrr": 0.6785
+   },
+   "5": {
+    "mean_evidence_recall": 0.5749,
+    "all_evidence_hit_rate": 0.2571,
+    "mrr": 0.6953
+   },
+   "10": {
+    "mean_evidence_recall": 0.7425,
+    "all_evidence_hit_rate": 0.4521,
+    "mrr": 0.7051
+   }
+  },
+  "hybrid_rrf60_equal": {
+   "3": {
+    "mean_evidence_recall": 0.5619,
+    "all_evidence_hit_rate": 0.2358,
+    "mrr": 0.7798
+   },
+   "5": {
+    "mean_evidence_recall": 0.6811,
+    "all_evidence_hit_rate": 0.3688,
+    "mrr": 0.79
+   },
+   "10": {
+    "mean_evidence_recall": 0.8186,
+    "all_evidence_hit_rate": 0.5603,
+    "mrr": 0.7953
+   }
+  },
+  "rrf60_bm25_2_dense_1": {
+   "3": {
+    "mean_evidence_recall": 0.5687,
+    "all_evidence_hit_rate": 0.2358,
+    "mrr": 0.7863
+   },
+   "5": {
+    "mean_evidence_recall": 0.7048,
+    "all_evidence_hit_rate": 0.3989,
+    "mrr": 0.7994
+   },
+   "10": {
+    "mean_evidence_recall": 0.8389,
+    "all_evidence_hit_rate": 0.6046,
+    "mrr": 0.8026
+   }
+  },
+  "rrf60_bm25_3_dense_1": {
+   "3": {
+    "mean_evidence_recall": 0.5745,
+    "all_evidence_hit_rate": 0.2411,
+    "mrr": 0.797
+   },
+   "5": {
+    "mean_evidence_recall": 0.7064,
+    "all_evidence_hit_rate": 0.4025,
+    "mrr": 0.809
+   },
+   "10": {
+    "mean_evidence_recall": 0.8428,
+    "all_evidence_hit_rate": 0.6152,
+    "mrr": 0.8117
+   }
+  },
+  "rrf60_bm25_4_dense_1": {
+   "3": {
+    "mean_evidence_recall": 0.5748,
+    "all_evidence_hit_rate": 0.2411,
+    "mrr": 0.7952
+   },
+   "5": {
+    "mean_evidence_recall": 0.7061,
+    "all_evidence_hit_rate": 0.4043,
+    "mrr": 0.8072
+   },
+   "10": {
+    "mean_evidence_recall": 0.8487,
+    "all_evidence_hit_rate": 0.6241,
+    "mrr": 0.8104
+   }
+  }
+ },
+ "conclusion": "Both dense-only and equal/higher-BM25 RRF variants underperform the BM25 baseline on every dev metric at K=3/5/10. Whole-document 512-token bge-small embedding likely dilutes local evidence in long news and does not solve multi-document coverage; do not ship as improvement. Possible later work: passage-level semantic retrieval or a reranker trained for this task, evaluated on dev."
+}
