@@ -32,6 +32,8 @@ cd D:\重新出发\rag-quality-studio
 
 完整证据：[报告摘要](reports/v2/multihop_e2e_v1.md) · [逐条原始输出/usage/裁判JSON](reports/v2/multihop_e2e_v1.json)。只评冻结manifest里的160条（四类各40，120可答/40 null）；输入证据仅按query从Top-5 BM25文档抽句，gold evidence/fact只在评分侧，不进入生成提示。
 
+![v2真实RAG端到端结果总览](docs/v2-e2e-overview.png)
+
 | 指标 | 真实结果 | 大白话解释 |
 |---|---:|---|
 | 生成API响应 / schema合法 | 160/160 / **144/160（90%）** | 都收到响应；16条（时间型7、推理型5、比较型4）隐藏推理吃满输出预算，最终JSON为空或被截断。 |
@@ -47,6 +49,12 @@ cd D:\重新出发\rag-quality-studio
 - **为什么不能吹成高准确率**：准确率按固定分母把误拒答、裁判失败和16条截断都算未答对。groundedness的98.2%只说明“模型愿意答且格式合法时，多数claim能被裁判找到证据支持”，掩盖不了可答题总体只答对56/120、误拒答38.3%。这是可复核的负面/阶段性结果，不是生产泛化结论。
 - **工程教训**：dev冒烟先暴露了三类真问题：生成/裁判输出预算过小导致隐藏推理耗尽返回空content；等额每文档选句会漏长文中的关键句；裁判输入漏了生成时可见的来源元数据。修复后才开正式160条（细节见 [设计记录的dev校准](docs/superpowers/specs/2026-12-16-v2-online-platform-e2e-design.md)）。正式pre-registered v1仍保留16条截断，**没有看test结果后偷偷换参数重跑刷分**；后续若提高生成预算或改证据算法，应作为新版本预先登记并同时保留v1。
 - **可信度边界**：单次运行；温度0也不保证供应商端确定性；开放题和groundedness是同模型LLM裁判（可能自偏好/噪声），不是独立人工金标；groundedness可评分子集为57条，不能外推被拒答/截断样本。
+
+### 三分钟演示视频（合成旁白屏幕演示稿）
+
+- **成片**：[rag-quality-studio-v2-demo-3min.mp4](docs/rag-quality-studio-v2-demo-3min.mp4)，**00:03:07.57**，1920×1080 H.264 + AAC 30fps，约7.1MB；GitHub Pages 发布后可访问 `https://xyyyyi-x.github.io/rag-quality-studio/rag-quality-studio-v2-demo-3min.mp4`。
+- **内容**：10个画面依次讲清阶段边界、已有三层成果、SQLite任务中心架构、真实浏览器建任务/Trace/门禁、真实RAG端到端流程与结果、预算实验诚信和剩余缺口。
+- **性质要说清**：旁白是Windows中文合成语音，画面是程序生成的屏幕演示稿（[逐场脚本](docs/v2-demo-video-script.md)）。它是可公开播放的**演示初稿与提词稿**，不能冒充本人出镜或已完成脱稿验收；正式投递前需本人至少完整试讲，最好用自己的声音重录。
 
 ## v1 真实运行结果（2026-12-16 快照）
 
