@@ -3,6 +3,7 @@
 - 成片：[rag-quality-studio-v2-demo-3min.mp4](rag-quality-studio-v2-demo-3min.mp4)，实际 **00:03:07.57**，1920×1080 / H.264 / AAC / 30fps。
 - 性质：**合成中文语音（Windows Huihui）+ Pillow 屏幕演示稿 + ffmpeg 编码**。它是可提交仓库的演示初稿/提词稿，不等同于本人出镜录制的最终视频；正式投递前请本人至少完整试讲一次，必要时用自己的声音重录。
 - 所有数字来自真实运行产物；视频也明示阶段性版本、16条截断、同模型AI裁判、本地平台与Docker未实测等边界。
+- **数据口径为v1阶段**：本片制作于随后获批的v1.1输出预算修订之前，结果页讲的是v1的33/75、23/45、56/120；v1.1最新对比见`docs/v2-e2e-v1-v1.1-comparison.png`。本人重录时应更新结果页，并同步修改“Docker未实测”的口径为已完成离线容器验证。
 - 画面来源：真实API结果 `reports/v2/multihop_e2e_v1.json`、真实FastAPI/SQLite worker、真实Edge浏览器截图与隔离DevTools联调。
 
 ## 01. RAG Quality Studio v2（15.67 秒）

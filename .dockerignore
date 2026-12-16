@@ -1,0 +1,15 @@
+# Never send local secrets or large local-only runtime data to the daemon.
+.git
+.gitignore
+.env
+.env.*
+.venv
+.cache
+.deepeval
+.pytest_cache
+runtime
+docs
+*.log
+*.py[cod]
+__pycache__
+*.egg-info
