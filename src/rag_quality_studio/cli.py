@@ -207,6 +207,46 @@ def cmd_e2e(args: argparse.Namespace) -> int:
     return 1
 
 
+def cmd_calibration_export(args: argparse.Namespace) -> int:
+    from .human_calibration import export_blinded_sheets
+
+    source = Path(args.source)
+    if not source.is_absolute():
+        source = ROOT / source
+    report = json.loads(source.read_text(encoding="utf-8"))
+    out = Path(args.out_dir)
+    if not out.is_absolute():
+        out = ROOT / out
+    manifest = export_blinded_sheets(report, out, size=args.size, seed=args.seed)
+    print(f"human calibration sheets exported: n={manifest['selected_n']} from eligible={manifest['eligible_saved_valid_answered_answerable']}")
+    print(f"eligible by type: {manifest['eligible_by_type']}")
+    print(f"sheets: {manifest['files']}")
+    print(f"manifest: {out / 'manifest.json'} ; instructions: {out / 'README.txt'}")
+    print("AI judge labels were NOT copied into the blinded sheets. Two independent humans must fill their own copies.")
+    return 0
+
+
+def cmd_calibration_score(args: argparse.Namespace) -> int:
+    from .human_calibration import score_ratings
+
+    expected = None
+    if args.manifest:
+        mp = Path(args.manifest)
+        if not mp.is_absolute():
+            mp = ROOT / mp
+        expected = json.loads(mp.read_text(encoding="utf-8")).get("selected_ids")
+    result = score_ratings(args.a, args.b, expected_ids=expected)
+    print(json.dumps(result, ensure_ascii=False, indent=1))
+    if args.out:
+        out = Path(args.out)
+        if not out.is_absolute():
+            out = ROOT / out
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"saved: {out}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="rqs", description="RAG Quality Studio: DeepEval-based Chinese RAG evaluation & regression toolkit")
     sub = p.add_subparsers(dest="command", required=True)
@@ -256,6 +296,18 @@ def build_parser() -> argparse.ArgumentParser:
     e2e.add_argument("--lease-seconds", type=float, default=120.0)
     e2e.add_argument("--verbose-events", action="store_true")
     e2e.set_defaults(func=cmd_e2e)
+    ce = sub.add_parser("calibration-export", help="export two independent blinded human rating sheets; no AI labels included")
+    ce.add_argument("--source", default="reports/v2/multihop_e2e_v1_1.json")
+    ce.add_argument("--out-dir", default="runtime/human_calibration")
+    ce.add_argument("--size", type=int, default=30)
+    ce.add_argument("--seed", default="rqs-human-v1")
+    ce.set_defaults(func=cmd_calibration_export)
+    cs = sub.add_parser("calibration-score", help="compute Cohen kappa from two independently completed human rating CSVs")
+    cs.add_argument("--a", required=True)
+    cs.add_argument("--b", required=True)
+    cs.add_argument("--manifest", default=None)
+    cs.add_argument("--out", default=None)
+    cs.set_defaults(func=cmd_calibration_score)
     return p
 
 

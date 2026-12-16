@@ -29,6 +29,10 @@ cd D:\重新出发\rag-quality-studio
 - **验证边界**：`python -m rag_quality_studio.webapp` 是本地单机持久化平台，SQLite/单worker不是分布式生产系统。公开可访问的 GitHub Pages 仍是v1只读报告，**没有把它冒称成公网交互平台**。真实浏览器创建 `smoke_4` 后 worker 实际跑通，截图：[任务完成与预算](docs/v2-studio-succeeded.png)、[Bad Case Trace](docs/v2-studio-trace.png)、[证据段落回放](docs/v2-studio-trace-evidence.png)、[门禁保存为新版本](docs/v2-studio-gate.png)（演示写入仅在本机忽略的 `runtime/demo.sqlite`）。
 - **自动化**：SQLite状态机、预算预留/结算/耗尽、取消续跑、租约过期回收、幂等创建、门禁乐观锁、导出、XSS文本转义和真实TestClient后台worker流程均有离线测试；CI不调用付费模型。
 
+### 人工校准工具已备好（尚待两位真人填写，κ未产生）
+
+`calibration-export` 已从v1的58条有效已作答样本中按固定种子分层抽出30条，生成两份互不包含AI裁判标签的盲评表（本地忽略目录 `runtime/human_calibration/rater_A.csv` / `rater_B.csv`）；`calibration-score` 可离线计算答案正确性与claim有支持两项的Cohen κ、一致率、剔除/不确定覆盖。**AI不能替人填表，目前没有人工κ结果**；流程与口径见 [人工校准说明](docs/v2-human-calibration.md)。
+
 ### 真实 MultiHop-RAG 端到端评测 v1（预注册流程，失败保留）
 
 完整证据：[报告摘要](reports/v2/multihop_e2e_v1.md) · [逐条原始输出/usage/裁判JSON](reports/v2/multihop_e2e_v1.json)。只评冻结manifest里的160条（四类各40，120可答/40 null）；输入证据仅按query从Top-5 BM25文档抽句，gold evidence/fact只在评分侧，不进入生成提示。
