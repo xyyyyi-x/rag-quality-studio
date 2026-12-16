@@ -41,6 +41,10 @@ def test_studio_page_is_self_contained_and_has_interaction_controls(tmp_path):
         html = r.text
         for marker in ('id="job-form"', 'id="job-scope"', 'id="jobs-body"', 'id="detail-panel"', 'id="trace-drawer"', 'id="gate-form"', 'id="export-actions"'):
             assert marker in html
+        # HTML number inputs validate against min + n*step; the former step=1000
+        # with min=1 rejected every default budget in real Chromium.
+        assert 'id="job-max-tokens" type="number" min="1" max="2000000" step="1"' in html
+        assert '.stack .gate-grid { grid-template-columns: 1fr' in html
         assert "http://" not in html and "https://" not in html  # no external CDN/assets
         assert "InnerHTML" not in html and "fetch(" in html
         assert "Content-Security-Policy" in r.headers

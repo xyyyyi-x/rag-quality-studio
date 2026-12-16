@@ -95,6 +95,7 @@
     .events { display: grid; gap: 6px; max-height: 170px; overflow: auto; background: #f8fafc; padding: 10px; border-radius: 10px; border: 1px solid #edf1f6; }
     .event { display: flex; gap: 9px; font-size: 12px; } .event .when { color: var(--muted); flex: 0 0 75px; } .event .what { color: #334155; }
     .gate-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 23px; }
+    .stack .gate-grid { grid-template-columns: 1fr; gap: 15px; }
     .gate-group h3 { margin: 0 0 4px; font-size: 13px; } .gate-group p { margin: 0 0 11px; color: var(--muted); font-size: 12px; }
     .threshold { display: grid; grid-template-columns: 1fr 110px; align-items: center; gap: 13px; margin-bottom: 8px; }
     .threshold label { margin: 0; font-weight: 500; color: #475569; }
@@ -165,7 +166,7 @@
               </div>
               <div class="field-row">
                 <div class="field"><label for="job-max-calls">网络调用硬上限</label><input id="job-max-calls" type="number" min="1" max="400" value="24" required></div>
-                <div class="field"><label for="job-max-tokens">token 预算上限</label><input id="job-max-tokens" type="number" min="1" max="2000000" step="1000" value="120000" required></div>
+                <div class="field"><label for="job-max-tokens">token 预算上限</label><input id="job-max-tokens" type="number" min="1" max="2000000" step="1" value="120000" required></div>
               </div>
               <div class="callout warn" id="budget-note">真实 API 与裁判可能产生费用；仓库未配置单价，平台只按调用次数/token 记账，不编造金额。上限触发即暂停并保留结果。</div>
               <button type="submit" class="btn primary full mt12" id="create-job-btn">创建真实评测任务 →</button>
