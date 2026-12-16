@@ -221,6 +221,7 @@ def cmd_calibration_export(args: argparse.Namespace) -> int:
     print(f"human calibration sheets exported: n={manifest['selected_n']} from eligible={manifest['eligible_saved_valid_answered_answerable']}")
     print(f"eligible by type: {manifest['eligible_by_type']}")
     print(f"sheets: {manifest['files']}")
+    print(f"offline click-through pages (recommended): {manifest.get('html_files')}")
     print(f"manifest: {out / 'manifest.json'} ; instructions: {out / 'README.txt'}")
     print("AI judge labels were NOT copied into the blinded sheets. Two independent humans must fill their own copies.")
     return 0

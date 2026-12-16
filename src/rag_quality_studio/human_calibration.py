@@ -18,6 +18,7 @@ SHEET_FIELDS = [
     "candidate_claims", "candidate_evidence",
     "rating_answer_correct", "rating_claims_grounded", "rater_notes",
 ]
+RATER_TEMPLATE = Path(__file__).resolve().parent / "static" / "rater.html"
 
 
 def review_rows(report: dict[str, Any]) -> list[dict[str, Any]]:
@@ -73,6 +74,45 @@ def _sheet_record(row: dict[str, Any]) -> dict[str, str]:
     }
 
 
+def _annotation_item(row: dict[str, Any]) -> dict[str, Any]:
+    """Minimal blind item for the offline one-at-a-time rater; never includes AI judge fields."""
+    gen = row.get("generation") or {}
+    return {
+        "item_id": row["id"],
+        "question_type": row.get("question_type", ""),
+        "question": row.get("query", ""),
+        "gold_answer": str(row.get("gold_answer") or ""),
+        "candidate_answer": str(gen.get("answer") or ""),
+        "claims": [{"text": str(c.get("text") or ""), "passage_ids": [str(x) for x in (c.get("passage_ids") or [])]} for c in gen.get("claims") or []],
+        "passages": [
+            {"passage_id": str(p.get("passage_id") or ""), "title": str(p.get("title") or ""), "published_at": str(p.get("published_at") or ""), "source": str(p.get("source") or ""), "text": str(p.get("text") or "")}
+            for p in row.get("passages") or []
+        ],
+    }
+
+
+def _safe_inline_json(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+
+
+def export_annotation_html(report: dict[str, Any], out_dir: Path | str, *, size: int = 30, seed: str = "rqs-human-v1", raters: Sequence[str] = ("A", "B")) -> list[str]:
+    """Write one self-contained offline click-through HTML per rater (no network, no AI labels)."""
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    template = RATER_TEMPLATE.read_text(encoding="utf-8")
+    rows = select_blinded_sample(review_rows(report), size=size, seed=seed)
+    data = {"protocol": "human-calibration-v1", "seed": seed, "items": [_annotation_item(r) for r in rows]}
+    paths: list[str] = []
+    for rater in raters:
+        if not str(rater).isalnum() or len(str(rater)) > 8:
+            raise ValueError("rater id must be short alphanumeric")
+        html = template.replace("__RATER__", _safe_inline_json(str(rater))).replace("__DATA__", _safe_inline_json(data))
+        path = out / f"rate_{rater}.html"
+        path.write_text(html, encoding="utf-8")
+        paths.append(str(path))
+    return paths
+
+
 def export_blinded_sheets(report: dict[str, Any], out_dir: Path | str, *, size: int = 30, seed: str = "rqs-human-v1", raters: Sequence[str] = ("A", "B")) -> dict[str, Any]:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -87,10 +127,11 @@ def export_blinded_sheets(report: dict[str, Any], out_dir: Path | str, *, size: 
             writer.writeheader()
             writer.writerows(records)
         paths.append(str(path))
+    html_paths = export_annotation_html(report, out, size=size, seed=seed, raters=raters)
     manifest = {
         "protocol": "human-calibration-v1", "seed": seed, "eligible_saved_valid_answered_answerable": len(eligible),
         "eligible_by_type": dict(sorted(Counter(str(r.get("question_type")) for r in eligible).items())),
-        "selected_n": len(selected), "selected_ids": [r["id"] for r in selected], "files": paths,
+        "selected_n": len(selected), "selected_ids": [r["id"] for r in selected], "files": paths, "html_files": html_paths,
         "instructions": {
             "independence": "两位评分者分别独立填写，不互相看答案，不看AI裁判输出；不要运行或查看v1报告中的AI裁判理由后再贴标签。",
             "rating_answer_correct": "correct / incorrect / uncertain：只按gold_answer判断候选最终答案是否语义等价。",
@@ -100,11 +141,13 @@ def export_blinded_sheets(report: dict[str, Any], out_dir: Path | str, *, size: 
     }
     (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
     (out / "README.txt").write_text(
-        "这是两位独立人工评分者的盲评表，AI不能替你填写。\n"
-        "两位分别只打开自己的rater_A.csv / rater_B.csv，不要互相对答案，不要看AI裁判结论。\n"
-        "answer_correct填 correct / incorrect / uncertain。\n"
-        "claims_grounded填 all_supported / some_unsupported / uncertain。\n"
-        "完成后运行：.venv\\Scripts\\python.exe -m rag_quality_studio.cli calibration-score --a <rater_A.csv> --b <rater_B.csv> --out <result.json>\n",
+        "这是两位独立人工评分者的盲评材料，AI不能替你填写。\n"
+        "【推荐】你双击 rate_A.html，朋友双击 rate_B.html（用 Edge/Chrome 打开即可，完全离线，不发网络请求）。\n"
+        "每次只显示一条：点选‘答案是否正确’和‘claims是否全部有支持’，填完自动保存在本机浏览器；可点下一条。\n"
+        "两人各自独立填写，不互看，不看AI裁判结论。不确定可选不确定，不要硬猜。\n"
+        "全部填完后点绿色‘导出我的评分表CSV’，把下载的 rater_A_ratings.csv / rater_B_ratings.csv 发回给项目负责人。\n"
+        "备选：也可用Excel填 rater_A.csv / rater_B.csv 的后三列，保存CSV UTF-8；网页版不需要装软件。\n"
+        "人工登记若有疑问保留给项目负责人；最终计算只读导出的CSV，不读取AI标签。\n",
         encoding="utf-8",
     )
     return manifest

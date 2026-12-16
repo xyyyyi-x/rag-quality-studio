@@ -1,5 +1,6 @@
 # RAG Quality Studio v2 三分钟演示：画面与旁白脚本
 
+- **状态：历史初稿，已被无旁白中文字幕讲解版取代。** 用户确认无需录音后，推荐成片改为`rag-quality-studio-v2-subtitled-demo.mp4`，最新脚本见`docs/v2-demo-subtitle-script.md`。
 - 成片：[rag-quality-studio-v2-demo-3min.mp4](rag-quality-studio-v2-demo-3min.mp4)，实际 **00:03:07.57**，1920×1080 / H.264 / AAC / 30fps。
 - 性质：**合成中文语音（Windows Huihui）+ Pillow 屏幕演示稿 + ffmpeg 编码**。它是可提交仓库的演示初稿/提词稿，不等同于本人出镜录制的最终视频；正式投递前请本人至少完整试讲一次，必要时用自己的声音重录。
 - 所有数字来自真实运行产物；视频也明示阶段性版本、16条截断、同模型AI裁判、本地平台与Docker未实测等边界。

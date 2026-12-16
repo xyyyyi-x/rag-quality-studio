@@ -32,6 +32,16 @@ def test_blinded_export_excludes_ai_judge_and_is_deterministic(tmp_path):
     assert [r["id"] for r in select_blinded_sample(eligible, 4)] == [r["id"] for r in select_blinded_sample(eligible, 4)]
     manifest = export_blinded_sheets(report, tmp_path / "sheets", size=6)
     assert manifest["selected_n"] == 6 and len(set(manifest["selected_ids"])) == 6
+    assert len(manifest["html_files"]) == 2
+    for rater in ("A", "B"):
+        page = (tmp_path / "sheets" / f"rate_{rater}.html").read_text(encoding="utf-8")
+        assert "SECRET_AI_JUDGE_REASON" not in page
+        assert '"rater":"' not in page  # rater is embedded as a JS string literal, not a leaked object
+        assert f'window.__RQS_RATER__ = "{rater}"' in page
+        assert 'window.__RQS_DATA__ = {"protocol":"human-calibration-v1"' in page
+        assert page.count('"item_id":') == 6
+        assert "fetch(" not in page and "XMLHttpRequest" not in page and "http://" not in page and "https://" not in page
+        assert "导出我的评分表 CSV" in page and "已自动保存" in page
     for name in ("rater_A.csv", "rater_B.csv"):
         text = (tmp_path / "sheets" / name).read_text(encoding="utf-8-sig")
         assert "SECRET_AI_JUDGE_REASON" not in text and "rating_answer_correct" in text

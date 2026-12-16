@@ -6,7 +6,7 @@
 
 > **公网只读报告（v1真实运行）**：https://xyyyyi-x.github.io/rag-quality-studio/
 >
-> **v2强化进行中（阶段性真实版本，尚非最终可投递）**：已完成真实 MultiHop-RAG 检索消融、76条Agent三轮真实重复与轨迹审计；可本地运行的**持久化交互任务中心**（FastAPI + SQLite队列 + 后台worker + 预算/重试/限流账本）通过真实浏览器联调；**Docker离线容器实测通过175项测试**；并完成冻结160条真实RAG端到端评测v1与经用户批准的flash-only探索性修订v1.1。v1.1仅提高生成/裁判输出预算：schema合法144→158/160，可答题正确56→65/120，仍误拒答45/120、时间型仅13/40；单次同模型AI裁判，不是独立人工κ。仍待完成：公网持久交互托管、两位真人完成κ盲评（表已备好待填）、本人录制的最终视频/脱稿验收与v2.0标签。CI只覆盖无密钥离线测试；未完成项不应写进当前简历。详见 [v1→v1.1对比](docs/v2-e2e-v1-v1.1-comparison.png)、[v1.1报告](reports/v2/multihop_e2e_v1_1.md) 与 `docs/v2-roadmap.md`。
+> **v2强化进行中（阶段性真实版本，尚非最终可投递）**：已完成真实 MultiHop-RAG 检索消融、76条Agent三轮真实重复与轨迹审计；可本地运行的**持久化交互任务中心**（FastAPI + SQLite队列 + 后台worker + 预算/重试/限流账本）通过真实浏览器联调；**Docker离线容器实测通过175项测试**；并完成冻结160条真实RAG端到端评测v1与经用户批准的flash-only探索性修订v1.1。v1.1仅提高生成/裁判输出预算：schema合法144→158/160，可答题正确56→65/120，仍误拒答45/120、时间型仅13/40；单次同模型AI裁判，不是独立人工κ。已更新**无旁白中文字幕讲解视频**（用户确认无需录音）；仍待完成：公网持久交互托管、两位真人用离线网页盲评器完成κ（已备好待填）、本人脱稿试讲与最终验收、v2.0标签。CI只覆盖无密钥离线测试；未完成项不应写进当前简历。详见 [v1→v1.1对比](docs/v2-e2e-v1-v1.1-comparison.png)、[v1.1报告](reports/v2/multihop_e2e_v1_1.md) 与 `docs/v2-roadmap.md`。
 
 用一个虚构公司的员工制度知识库，对两版 RAG 进行 **真实 `deepseek-flash` 生成 + DeepEval 原生四项 LLM-as-a-Judge + 自研五项确定性规则指标 + 版本对比 + 质量门禁 + 可视化报告**。
 
@@ -32,7 +32,7 @@ cd D:\重新出发\rag-quality-studio
 
 ### 人工校准工具已备好（尚待两位真人填写，κ未产生）
 
-`calibration-export` 已从v1的58条有效已作答样本中按固定种子分层抽出30条，生成两份互不包含AI裁判标签的盲评表（本地忽略目录 `runtime/human_calibration/rater_A.csv` / `rater_B.csv`）；`calibration-score` 可离线计算答案正确性与claim有支持两项的Cohen κ、一致率、剔除/不确定覆盖。**AI不能替人填表，目前没有人工κ结果**；流程与口径见 [人工校准说明](docs/v2-human-calibration.md)。
+`calibration-export` 已从v1的58条有效已作答样本中按固定种子分层抽出30条，为两位评分者生成**独立离线网页盲评器**（`runtime/human_calibration/rate_A.html` / `rate_B.html`：双击打开、逐条点选两组按钮、自动保存、完成后导出CSV；完全自包含、无网络请求、不含AI标签），同时保留空白CSV备选。真实Edge/Chromium已验证点击→刷新恢复→30条→导出全流程零JS错误。`calibration-score` 可离线计算答案正确性与claim有支持两项的Cohen κ、一致率、不确定覆盖。**AI不能替人填表，目前没有人工κ结果**；截图[盲评网页](docs/v2-human-rater-ui.png)，流程见 [人工校准说明](docs/v2-human-calibration.md)。
 
 ### 真实 MultiHop-RAG 端到端评测 v1（预注册流程，失败保留）
 
@@ -78,11 +78,11 @@ cd D:\重新出发\rag-quality-studio
 
 **诚实解读**：提高输出预算确实缓解了工程失败（schema合法率90%→98.75%，裁判错误1→0），并伴随总体答对56→65的提升；但这是同一冻结test上的事后探索性单次复跑，两个预算同时变化，改善不能全部归因于生成，也不能宣称统计显著。总体仍只答对65/120，误拒答只从46降到45，时间型仅13/40；groundedness的98.6%只覆盖73条可评分子集。完整原始响应/usage/失败见 [v1.1报告摘要](reports/v2/multihop_e2e_v1_1.md) 与 [逐条JSON](reports/v2/multihop_e2e_v1_1.json)。**该修订版仍不是多裁判、不是独立人工κ、不是最终可投递版。**
 
-### 三分钟演示视频（基于v1阶段数据；合成旁白屏幕演示稿，待本人重录更新）
+### 三分钟演示视频：无旁白中文字幕讲解版（已更新v1.1与Docker实测）
 
-- **成片**：[rag-quality-studio-v2-demo-3min.mp4](docs/rag-quality-studio-v2-demo-3min.mp4)，**00:03:07.57**，1920×1080 H.264 + AAC 30fps，约7.1MB；公网已验证可访问 [GitHub Pages 视频](https://xyyyyi-x.github.io/rag-quality-studio/rag-quality-studio-v2-demo-3min.mp4)（HTTP 200，video/mp4）。
-- **内容**：10个画面依次讲清阶段边界、已有三层成果、SQLite任务中心架构、真实浏览器建任务/Trace/门禁、真实RAG端到端流程与v1结果、预算实验诚信和剩余缺口。**视频制作于v1.1获批前，讲的是v1的33/75、23/45、56/120；最新v1.1对比见上图，本人重录时应更新这一页。**
-- **性质要说清**：旁白是Windows中文合成语音，画面是程序生成的屏幕演示稿（[逐场脚本](docs/v2-demo-video-script.md)）。它是可公开播放的**演示初稿与提词稿**，不能冒充本人出镜或已完成脱稿验收；正式投递前需本人至少完整试讲，最好用自己的声音重录。
+- **推荐成片**：[rag-quality-studio-v2-subtitled-demo.mp4](docs/rag-quality-studio-v2-subtitled-demo.mp4)，**00:03:10.37**，1920×1080 H.264 30fps，约4.58MB，**纯视频无音轨、无旁白、不需要任何人录音**。已在隔离Edge/Chromium实际渲染并用ffmpeg核验；推送Pages后公网地址为 `https://xyyyyi-x.github.io/rag-quality-studio/rag-quality-studio-v2-subtitled-demo.mp4`。
+- **内容**：10个画面+底部逐句中文字幕，覆盖阶段边界、平台架构/真实浏览器任务与Trace/门禁、端到端流程、**v1→v1.1真实对比、Docker已通过175项离线测试、仍缺公网持久后端/真人κ/本人最终验收**。预览[字幕视频截帧](docs/v2-demo-subtitled-preview.png)，逐句时间轴见[字幕脚本](docs/v2-demo-subtitle-script.md)。
+- **性质**：用户明确确认“视频无需录音，有字幕讲解即可”，所以本版取代旧合成旁白版作为推荐公开演示；它仍是程序生成的屏幕演示稿+中文字幕，不冒充本人出镜、不声称人工验收已完成。旧版`rag-quality-studio-v2-demo-3min.mp4`及[v1阶段脚本](docs/v2-demo-video-script.md)保留为历史初稿，不再作为最新口径。
 
 ## v1 真实运行结果（2026-12-16 快照）
 
