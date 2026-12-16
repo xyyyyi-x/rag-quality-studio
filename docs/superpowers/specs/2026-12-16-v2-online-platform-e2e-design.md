@@ -24,7 +24,7 @@
 ### 2.2 任务流程
 
 1. `POST /api/studio/jobs` 只入队，不直接执行。输入做白名单与范围校验：任务类型、预设范围、调用上限、token 上限。重复提交可带 `idempotency_key`。
-2. worker 原子领取任务并持有租约；每个用例的生成与裁判阶段完成后立即写 `job_items`，事件写 `events`。进程中断后过期租约可被重新领取，已完成阶段不重新调用。
+2. worker 原子领取任务并持有租约；每个用例的生成与裁判阶段完成后立即写 `job_items`，事件写 `events`。进程中断后过期租约可被重新领取，已完成阶段不重新调用。`BudgetedLLM` 除了有界指数退避重试外，还对同一任务的真实调用开始时间强制可配置最小间隔（新任务默认 0.5 秒、可设 0–5 秒）；单worker串行执行本身也限制并发。
 3. 每次真实网络尝试前在 `usage_ledger` 预留保守最坏 token；成功按供应商返回的 usage 结算，失败保留保守占用并标为未知。达到调用或 token 上限时不发下一次请求，任务进入 `budget_exhausted`，保留已有结果。
 4. `GET /api/studio/jobs`、`GET /api/studio/jobs/{id}` 返回状态、进度、汇总、用例列表；`POST .../cancel` 请求取消；`POST .../resume` 仅重排未完成阶段。
 5. 首版真实执行器为 `multihop_e2e`。现有 v1 运行继续在只读控制台对比；平台结果在同一交互页看汇总、Bad Case/Trace 和导出。

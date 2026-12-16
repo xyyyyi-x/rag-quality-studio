@@ -14,6 +14,7 @@ import math
 import os
 import random
 import re
+import threading
 import time
 import unicodedata
 from collections import Counter
@@ -158,6 +159,7 @@ class BudgetedLLM:
         transport: ChatTransport | None = None,
         max_retries: int = 2,
         sleep_fn: Callable[[float], None] = time.sleep,
+        min_interval_seconds: float = 0.0,
     ) -> None:
         self.settings = settings
         self.store = store
@@ -165,8 +167,24 @@ class BudgetedLLM:
         self.transport = transport
         self.max_retries = max(0, int(max_retries))
         self.sleep_fn = sleep_fn
+        self.min_interval_seconds = max(0.0, float(min_interval_seconds))
+        self._rate_lock = threading.Lock()
+        self._last_call_started: float | None = None
         self._client: Any = None
         self.calls_this_process = 0
+
+    def _pace(self) -> None:
+        """Enforce a minimum start-to-start interval for this job's real calls."""
+        if self.min_interval_seconds <= 0:
+            return
+        with self._rate_lock:
+            now = time.monotonic()
+            if self._last_call_started is not None:
+                delay = self._last_call_started + self.min_interval_seconds - now
+                if delay > 0:
+                    self.sleep_fn(delay)
+                    now = time.monotonic()
+            self._last_call_started = now
 
     def _openai_transport(
         self,
@@ -253,6 +271,7 @@ class BudgetedLLM:
         worst_tokens = math.ceil(prompt_chars / 2.0) + 400 + int(max_tokens)
         last_error: BaseException | None = None
         for attempt in range(1, self.max_retries + 2):
+            self._pace()
             reservation = self.store.reserve_attempt(self.job_id, stage, worst_tokens)
             try:
                 raw = transport(
@@ -830,7 +849,11 @@ def run_multihop_e2e(
     idf_weights = build_idf_weights(docs)
     store.set_total_items(job_id, len(cases))
     if llm is None:
-        llm = BudgetedLLM(settings, store, job_id, max_retries=int(params.get("max_retries", 2)))
+        llm = BudgetedLLM(
+            settings, store, job_id,
+            max_retries=int(params.get("max_retries", 2)),
+            min_interval_seconds=float(params.get("min_call_interval_seconds", 0.0)),
+        )
     store.add_event(
         job_id,
         "run_started",
@@ -1004,7 +1027,11 @@ def run_multihop_e2e(
             "generation_prompt_sha256": hashlib.sha256(GENERATION_SYSTEM.encode()).hexdigest(),
             "judge_prompt_sha256": hashlib.sha256(JUDGE_SYSTEM.encode()).hexdigest(),
             "judge_nature": "same-model deepseek-flash LLM judge, not independent human annotation",
-            "budget": {"max_network_calls": job["max_network_calls"], "max_total_tokens": job["max_total_tokens"], "pricing_configured": bool(settings.input_cost_per_million or settings.output_cost_per_million)},
+            "budget": {
+                "max_network_calls": job["max_network_calls"], "max_total_tokens": job["max_total_tokens"],
+                "min_call_interval_seconds": float(params.get("min_call_interval_seconds", 0.0)),
+                "pricing_configured": bool(settings.input_cost_per_million or settings.output_cost_per_million),
+            },
         },
         "summary": summary,
         "results": results,
@@ -1030,6 +1057,7 @@ def create_e2e_job(
     idempotency_key: str | None = None,
     output_path: str | None = None,
     max_retries: int = 2,
+    min_call_interval_seconds: float = 0.5,
 ) -> dict[str, Any]:
     if scope not in SCOPES:
         raise ValueError(f"不支持的评测范围：{scope}")
@@ -1037,7 +1065,12 @@ def create_e2e_job(
         raise ValueError("max_network_calls 必须在 1-400 之间")
     if not (1 <= int(max_total_tokens) <= 2_000_000):
         raise ValueError("max_total_tokens 必须在 1-2000000 之间")
-    params: dict[str, Any] = {"scope": scope, "config": CONFIG_NAME, "max_retries": max(0, min(int(max_retries), 3))}
+    if not 0.0 <= float(min_call_interval_seconds) <= 5.0:
+        raise ValueError("min_call_interval_seconds 必须在 0-5 之间")
+    params: dict[str, Any] = {
+        "scope": scope, "config": CONFIG_NAME, "max_retries": max(0, min(int(max_retries), 3)),
+        "min_call_interval_seconds": float(min_call_interval_seconds),
+    }
     if scope == "ids":
         if not ids:
             raise ValueError("scope=ids 时必须提供 ids")

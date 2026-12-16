@@ -24,6 +24,7 @@ cd D:\重新出发\rag-quality-studio
 
 - **真实任务，不是前端假进度**：FastAPI 接收任务只入 SQLite；后台 worker 原子领取/续租；每条生成、每条裁判完成后立即提交检查点；进程中断后过期租约可回收，已完成阶段不重复调用。
 - **预算保护**：每次真实网络尝试前原子预留保守最坏 token，成功按供应商返回的 usage 结算；达到调用或 token 上限时不发下一次请求并保留结果。失败/未知尝试保留占用，不谎称账单级精确。
+- **限流与重试**：单worker串行执行；同一任务真实调用开始时间强制最小间隔（新任务默认0.5秒，CLI/API可设0–5秒），可重试错误按指数退避并重新走预算预留，鉴权/参数等确定性错误不盲目重试。限流是本地单机任务级最小间隔，不是分布式令牌桶。
 - **页面能力**：创建 dev 冒烟/冻结160条/指定用例任务；看真实排队/运行/成功/失败状态、进度、调用与token；筛选 Bad Case、打开 Trace 看问题/答案/逐claim引用/裁判理由/实际证据段落；编辑门禁阈值并版本化；导出 JSON/CSV/Markdown。`/` 的旧版对比、历史报告和只读API保留。
 - **验证边界**：`python -m rag_quality_studio.webapp` 是本地单机持久化平台，SQLite/单worker不是分布式生产系统。公开可访问的 GitHub Pages 仍是v1只读报告，**没有把它冒称成公网交互平台**。真实浏览器创建 `smoke_4` 后 worker 实际跑通，截图：[任务完成与预算](docs/v2-studio-succeeded.png)、[Bad Case Trace](docs/v2-studio-trace.png)、[证据段落回放](docs/v2-studio-trace-evidence.png)、[门禁保存为新版本](docs/v2-studio-gate.png)（演示写入仅在本机忽略的 `runtime/demo.sqlite`）。
 - **自动化**：SQLite状态机、预算预留/结算/耗尽、取消续跑、租约过期回收、幂等创建、门禁乐观锁、导出、XSS文本转义和真实TestClient后台worker流程均有离线测试；CI不调用付费模型。

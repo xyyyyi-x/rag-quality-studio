@@ -61,6 +61,7 @@ def test_studio_real_background_worker_flow_cancel_resume_and_exports(tmp_path):
         assert client.post("/api/studio/jobs", json={"kind": "bad"}).status_code == 422
         assert client.post("/api/studio/jobs", json={"scope": "ids", "ids": ["bad id"]}).status_code == 422
         assert client.post("/api/studio/jobs", json={"scope": "e2e_160", "max_network_calls": 401}).status_code == 422
+        assert client.post("/api/studio/jobs", json={"scope": "smoke_4", "min_call_interval_seconds": 6}).status_code == 422
         payload = {
             "kind": "multihop_e2e", "scope": "ids", "ids": ["MH-Q0115", "MH-Q0516"],
             "max_network_calls": 12, "max_total_tokens": 500000, "idempotency_key": "api-flow-test",

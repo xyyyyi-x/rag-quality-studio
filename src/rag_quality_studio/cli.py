@@ -168,6 +168,7 @@ def cmd_e2e(args: argparse.Namespace) -> int:
         idempotency_key=args.idempotency_key,
         output_path=str(output),
         max_retries=args.max_retries,
+        min_call_interval_seconds=args.min_interval_seconds,
     )
     print(f"e2e job queued: {job['id']} scope={scope} cases={len(cases)} caps={args.max_calls} calls / {args.max_tokens} tokens", flush=True)
     print(f"report target: {output}", flush=True)
@@ -246,6 +247,7 @@ def build_parser() -> argparse.ArgumentParser:
     e2e.add_argument("--max-calls", type=int, default=24, help="hard cap on real network attempts")
     e2e.add_argument("--max-tokens", type=int, default=120000, help="hard token budget; failed attempts keep conservative reservation")
     e2e.add_argument("--max-retries", type=int, default=2, help="retryable retries per real call (0-3)")
+    e2e.add_argument("--min-interval-seconds", type=float, default=0.5, help="minimum seconds between real call starts (0-5)")
     e2e.add_argument("--output", default=None, help="full report JSON path; markdown is written next to it on success")
     e2e.add_argument("--idempotency-key", default=None)
     e2e.add_argument("--db", default=None, help="SQLite ledger database path (default runtime/studio.sqlite)")

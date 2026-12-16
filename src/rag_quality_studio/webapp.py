@@ -63,6 +63,7 @@ class CreateJobRequest(BaseModel):
     max_network_calls: int = Field(default=40, ge=1, le=400)
     max_total_tokens: int = Field(default=200_000, ge=1, le=2_000_000)
     max_retries: int = Field(default=2, ge=0, le=3)
+    min_call_interval_seconds: float = Field(default=0.5, ge=0.0, le=5.0)
     idempotency_key: str | None = Field(default=None, max_length=120)
 
 
@@ -591,6 +592,7 @@ def create_app(
                 max_total_tokens=payload.max_total_tokens,
                 idempotency_key=payload.idempotency_key,
                 max_retries=payload.max_retries,
+                min_call_interval_seconds=payload.min_call_interval_seconds,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 
 import pytest
 
@@ -176,6 +177,22 @@ def test_budgeted_llm_does_not_send_when_token_budget_too_small(tmp_path):
         llm.chat([{"role": "user", "content": "long " * 100}], stage="generate", max_tokens=20)
     assert exc.value.kind == "total_tokens" and called == []
     assert store.usage(job["id"])["attempts"] == 0
+
+
+def test_budgeted_llm_min_interval_paces_real_call_starts(tmp_path):
+    store = StudioStore(tmp_path / "s.sqlite")
+    job = store.create_job(kind="multihop_e2e", params={"min_call_interval_seconds": 0.06}, max_network_calls=4, max_total_tokens=100000)
+    store.claim_next("w")
+
+    def transport(messages, **kwargs):
+        return RawCall(content="{}", model="fake", prompt_tokens=10, completion_tokens=2)
+
+    llm = BudgetedLLM(offline_settings(tmp_path), store, job["id"], transport=transport, min_interval_seconds=0.06)
+    started = time.monotonic()
+    llm.chat([{"role": "user", "content": "one"}], stage="generate", max_tokens=20)
+    llm.chat([{"role": "user", "content": "two"}], stage="generate", max_tokens=20)
+    elapsed = time.monotonic() - started
+    assert elapsed >= 0.045, elapsed
 
 
 def test_real_engine_with_fake_transport_persists_results_and_usage(tmp_path):
