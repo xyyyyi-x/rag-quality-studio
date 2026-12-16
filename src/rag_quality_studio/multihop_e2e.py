@@ -709,6 +709,7 @@ def summarize_e2e(results: Sequence[dict[str, Any]], *, usage: dict[str, Any] | 
     valid = [r for r in usable if r.get("generation") and not r.get("error")]
     null_rows = [r for r in valid if not r.get("answerable")]
     answerable_rows = [r for r in valid if r.get("answerable")]
+    parsed_answerable_rows = [r for r in answerable_rows if not r.get("parse_error")]
     projections = {r["id"]: r.get("grading") or judge_result_for(r, r["generation"], r.get("passages") or []) for r in valid}
 
     def flags(rows: list[dict[str, Any]], key: str, method: str | None = None) -> list[bool]:
@@ -760,10 +761,14 @@ def summarize_e2e(results: Sequence[dict[str, Any]], *, usage: dict[str, Any] | 
             "by_type": dict(sorted({t: sum(1 for r in usable if r.get("question_type") == t) for t in {r.get("question_type", "unknown") for r in usable}}.items())),
         },
         "generation": {
-            "valid_outputs": len(valid),
+            "responses_received": len(valid),
+            "valid_outputs": schema_ok,
+            "parse_or_schema_failures": len(valid) - schema_ok,
             "errors": len(errors),
             "completion_rate": _mean(len(valid), len(usable)),
             "schema_valid": schema_ok,
+            "schema_valid_rate_within_responses": _mean(schema_ok, len(valid)),
+            # Retained as an alias for the already-published v1 report/UI.
             "schema_valid_rate_within_valid": _mean(schema_ok, len(valid)),
             "finish_reason_length_count": truncated,
         },
@@ -782,7 +787,7 @@ def summarize_e2e(results: Sequence[dict[str, Any]], *, usage: dict[str, Any] | 
             "errors": judge_errors,
             "open_ended_flags_include_errors_as_incorrect": len(open_flags) - sum(1 for x in open_flags if x),
         },
-        "citation_validity_deterministic": _rate([bool((projections[r["id"]].get("citation") or {}).get("score")) for r in answered_answerable]),
+        "citation_validity_deterministic": _rate([bool((projections[r["id"]].get("citation") or {}).get("score")) for r in parsed_answerable_rows if not bool(projections[r["id"]].get("false_abstention"))]),
         "citation_validity_all_answerable_including_refusal_and_errors": _rate([bool((projections[r["id"]].get("citation") or {}).get("score")) for r in valid if r.get("answerable")]),
         "groundedness_llm_judged": {
             **_rate([bool(x) for x in grounded_flags]),
@@ -1061,18 +1066,18 @@ def render_markdown(report: dict[str, Any]) -> str:
         "## 结果总览（分母固定，失败保留）",
         "",
         f"- 样本总数：{s['sample']['total']}（可答 {s['sample']['answerable_total']}，null {s['sample']['null_total']}）",
-        f"- 有效生成：{s['generation']['valid_outputs']}；错误：{s['generation']['errors']}；schema 合法率（有效生成内）：{s['generation']['schema_valid_rate_within_valid']}；截断：{s['generation']['finish_reason_length_count']}",
+        f"- 收到模型响应：{s['generation']['responses_received']}；API 错误：{s['generation']['errors']}；schema 合法输出：{s['generation']['valid_outputs']}（合法率 {s['generation']['schema_valid_rate_within_responses']}）；解析/格式失败：{s['generation']['parse_or_schema_failures']}，其中 finish_reason=length 截断：{s['generation']['finish_reason_length_count']}",
         f"- null 正确拒答率：{s['abstention']['null_abstain_recall']['numerator']}/{s['abstention']['null_abstain_recall']['denominator']} = {s['abstention']['null_abstain_recall']['rate']}",
         f"- 可答误拒答率：{s['abstention']['answerable_false_abstention']['numerator']}/{s['abstention']['answerable_false_abstention']['denominator']} = {s['abstention']['answerable_false_abstention']['rate']}",
         f"- 闭式 Yes/No 规则准确率：{s['answer_correctness']['closed_form_deterministic']['numerator']}/{s['answer_correctness']['closed_form_deterministic']['denominator']} = {s['answer_correctness']['closed_form_deterministic']['rate']}；bootstrap95CI={s['answer_correctness']['closed_form_deterministic']['bootstrap95CI']}",
         f"- 开放题同模型裁判准确率（裁判错误/误拒答计未答对）：{s['answer_correctness']['open_ended_same_model_llm_judge']['numerator']}/{s['answer_correctness']['open_ended_same_model_llm_judge']['denominator']} = {s['answer_correctness']['open_ended_same_model_llm_judge']['rate']}；bootstrap95CI={s['answer_correctness']['open_ended_same_model_llm_judge']['bootstrap95CI']}",
-        f"- 引用编号规则通过率（已作答可答）：{s['citation_validity_deterministic']['numerator']}/{s['citation_validity_deterministic']['denominator']} = {s['citation_validity_deterministic']['rate']}",
+        f"- 引用编号规则通过率（仅 schema 合法且未拒答的可答题）：{s['citation_validity_deterministic']['numerator']}/{s['citation_validity_deterministic']['denominator']} = {s['citation_validity_deterministic']['rate']}；全120可答（拒答/格式失败计未通过）：{s['citation_validity_all_answerable_including_refusal_and_errors']['numerator']}/{s['citation_validity_all_answerable_including_refusal_and_errors']['denominator']} = {s['citation_validity_all_answerable_including_refusal_and_errors']['rate']}",
         f"- LLM 裁判逐 claim 支持率（仅可评分子集）：{s['groundedness_llm_judged']['numerator']}/{s['groundedness_llm_judged']['denominator']} = {s['groundedness_llm_judged']['rate']}；裁判调用 {s['judge']['invoked']}，错误 {s['judge']['errors']}",
         f"- 用量：结算 token {u.get('total_tokens')}（输入 {u.get('prompt_tokens')} / 输出 {u.get('completion_tokens')}），网络尝试 {u.get('attempts')}，失败未知尝试 {u.get('failed_unknown_attempts')}，预算占用 {u.get('committed_tokens')} token；金额未配置不报告。",
         "",
         "## 分题型",
         "",
-        "| 题型 | n | 正确拒答/误拒答 | 答案正确 | 引用合法 |",
+        "| 题型 | n | 正确拒答/误拒答 | 答案正确（固定分母） | 引用合法（固定分母；拒答/格式失败计未通过） |",
         "|---|---:|---|---|---|",
     ]
     for qtype, e in s["by_type"].items():

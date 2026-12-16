@@ -138,6 +138,29 @@ def test_budgeted_llm_retries_consume_calls_and_failed_reservation(tmp_path):
     assert attempts["n"] == 2  # no packet sent after budget exhaustion
 
 
+def test_summary_separates_schema_valid_outputs_from_api_responses_and_judge_errors():
+    refused = {"answer": "Insufficient information.", "refused": True, "claims": []}
+    truncated = {"answer": "", "refused": False, "claims": []}
+    answered = {"answer": "Yes, supported.", "refused": False, "claims": [{"text": "a", "passage_ids": ["P1"]}]}
+    rows = [
+        {"id": "t1", "question_type": "temporal_query", "answerable": True, "gold_answer": "no", "generation": truncated, "passages": [{"passage_id": "P1"}], "parse_error": "Expecting value: line 1 column 1"},
+        {"id": "c1", "question_type": "comparison_query", "answerable": True, "gold_answer": "yes", "generation": answered, "passages": [{"passage_id": "P1"}]},
+        {"id": "n1", "question_type": "null_query", "answerable": False, "gold_answer": "Insufficient information.", "generation": refused, "passages": [{"passage_id": "P1"}]},
+    ]
+    s = summarize_e2e(rows)
+    g = s["generation"]
+    assert g["responses_received"] == 3 and g["valid_outputs"] == 2 and g["schema_valid"] == 2
+    assert g["parse_or_schema_failures"] == 1 and g["schema_valid_rate_within_responses"] == pytest.approx(2 / 3, abs=1e-6)
+    # Truncated/format-invalid answers are in the fixed accuracy denominator but
+    # not in the "schema-valid answered" citation subset.
+    assert s["answer_correctness"]["closed_form_deterministic"]["denominator"] == 2
+    assert s["answer_correctness"]["closed_form_deterministic"]["numerator"] == 1
+    assert s["citation_validity_deterministic"]["numerator"] == 1
+    assert s["citation_validity_deterministic"]["denominator"] == 1
+    assert s["citation_validity_all_answerable_including_refusal_and_errors"]["numerator"] == 1
+    assert s["citation_validity_all_answerable_including_refusal_and_errors"]["denominator"] == 2
+
+
 def test_budgeted_llm_does_not_send_when_token_budget_too_small(tmp_path):
     store = StudioStore(tmp_path / "s.sqlite")
     job = store.create_job(kind="multihop_e2e", params={}, max_network_calls=10, max_total_tokens=100)
