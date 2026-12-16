@@ -1,0 +1,125 @@
+{
+ "schema_version": "1.0",
+ "gate_passed": true,
+ "checks_passed": 9,
+ "checks_total": 9,
+ "baseline_version": "baseline",
+ "candidate_version": "candidate",
+ "config": {
+  "description": "候选版本上线门禁：绝对下限 + 相对基线允许回退幅度。缺失的必需指标视为失败，不能用N/A绕过。",
+  "absolute_min": {
+   "schema_validity": 0.98,
+   "refusal_correctness": 0.9,
+   "citation_validity": 0.9,
+   "faithfulness": 0.75,
+   "answer_relevancy": 0.7
+  },
+  "max_drop_vs_baseline": {
+   "expected_fact_coverage": 0.05,
+   "faithfulness": 0.05,
+   "answer_relevancy": 0.05,
+   "contextual_recall": 0.05
+  }
+ },
+ "checks": [
+  {
+   "type": "absolute_min",
+   "key": "schema_validity",
+   "label": "结构化输出合法率",
+   "threshold": 0.98,
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "delta": null,
+   "passed": true,
+   "reason": "达到候选绝对下限"
+  },
+  {
+   "type": "absolute_min",
+   "key": "refusal_correctness",
+   "label": "拒答正确率",
+   "threshold": 0.9,
+   "baseline": 0.983333,
+   "candidate": 1.0,
+   "delta": null,
+   "passed": true,
+   "reason": "达到候选绝对下限"
+  },
+  {
+   "type": "absolute_min",
+   "key": "citation_validity",
+   "label": "引用有效性（含拒答不附会引用）",
+   "threshold": 0.9,
+   "baseline": 0.866667,
+   "candidate": 1.0,
+   "delta": null,
+   "passed": true,
+   "reason": "达到候选绝对下限"
+  },
+  {
+   "type": "absolute_min",
+   "key": "faithfulness",
+   "label": "Faithfulness 答案忠实性",
+   "threshold": 0.75,
+   "baseline": 0.991667,
+   "candidate": 1.0,
+   "delta": null,
+   "passed": true,
+   "reason": "达到候选绝对下限"
+  },
+  {
+   "type": "absolute_min",
+   "key": "answer_relevancy",
+   "label": "Answer Relevancy 答案相关性",
+   "threshold": 0.7,
+   "baseline": 0.913194,
+   "candidate": 0.893403,
+   "delta": null,
+   "passed": true,
+   "reason": "达到候选绝对下限"
+  },
+  {
+   "type": "max_drop_vs_baseline",
+   "key": "expected_fact_coverage",
+   "label": "标准事实覆盖度",
+   "threshold": -0.05,
+   "baseline": 0.979167,
+   "candidate": 1.0,
+   "delta": 0.020833,
+   "passed": true,
+   "reason": "未超过相对基线的最大允许回退"
+  },
+  {
+   "type": "max_drop_vs_baseline",
+   "key": "faithfulness",
+   "label": "Faithfulness 答案忠实性",
+   "threshold": -0.05,
+   "baseline": 0.991667,
+   "candidate": 1.0,
+   "delta": 0.008333,
+   "passed": true,
+   "reason": "未超过相对基线的最大允许回退"
+  },
+  {
+   "type": "max_drop_vs_baseline",
+   "key": "answer_relevancy",
+   "label": "Answer Relevancy 答案相关性",
+   "threshold": -0.05,
+   "baseline": 0.913194,
+   "candidate": 0.893403,
+   "delta": -0.019791,
+   "passed": true,
+   "reason": "未超过相对基线的最大允许回退"
+  },
+  {
+   "type": "max_drop_vs_baseline",
+   "key": "contextual_recall",
+   "label": "Contextual Recall 上下文召回",
+   "threshold": -0.05,
+   "baseline": 0.979167,
+   "candidate": 1.0,
+   "delta": 0.020833,
+   "passed": true,
+   "reason": "未超过相对基线的最大允许回退"
+  }
+ ]
+}

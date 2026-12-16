@@ -1,0 +1,491 @@
+{
+ "schema_version": "1.0",
+ "baseline": {
+  "version_name": "baseline",
+  "config_version": "v1",
+  "config_description": "V1基线：只用原始问句的中文字符二元组BM25，取Top-1段落，基础提示词。",
+  "prompt_style": "basic",
+  "retrieval": {
+   "strategy": "char_bm25",
+   "top_k": 1
+  },
+  "config": {
+   "name": "baseline",
+   "version": "v1",
+   "description": "V1基线：只用原始问句的中文字符二元组BM25，取Top-1段落，基础提示词。",
+   "retrieval": {
+    "strategy": "char_bm25",
+    "top_k": 1
+   },
+   "generation": {
+    "prompt_style": "basic",
+    "temperature": 0.0,
+    "max_tokens": 700,
+    "timeout_seconds": 90,
+    "max_retries": 4
+   }
+  },
+  "model": "deepseek-flash",
+  "judge_model": "deepseek-flash",
+  "native_metrics_enabled": true,
+  "native_metrics": [
+   "faithfulness",
+   "answer_relevancy",
+   "contextual_precision",
+   "contextual_recall"
+  ],
+  "deepeval_version": "4.3.7",
+  "python_version": "3.12.16",
+  "git_commit": "d4b951c",
+  "dataset_version": "rag_eval_v1",
+  "dataset_sha256": "6d816a1d1b3bdd7575b2a3862e8ca40957c268cfb2406c4ec029fde3c6b1f111",
+  "dataset_cases": 60,
+  "knowledge_docs": 12,
+  "knowledge_chunks": 62,
+  "created_at_utc": "2026-12-16T03:15:19+00:00",
+  "elapsed_seconds": 655.29,
+  "completed": true,
+  "pricing_configured": false,
+  "generation_client_stats": {
+   "network_calls": 57,
+   "cache_hits": 3,
+   "retry_count": 0,
+   "prompt_tokens_new": 14922,
+   "completion_tokens_new": 6446
+  },
+  "judge_client_stats": {
+   "network_calls": 438,
+   "cache_hits": 89,
+   "retry_count": 0,
+   "prompt_tokens_new": 188762,
+   "completion_tokens_new": 110644
+  },
+  "judge_repair_history": [
+   {
+    "at_utc": "2026-12-16T03:15:36+00:00",
+    "repaired": [
+     {
+      "case_id": "RAG-017",
+      "metric": "faithfulness",
+      "score": 1.0,
+      "error": null
+     }
+    ],
+    "repair_call_stats": {
+     "network_calls": 1,
+     "cache_hits": 4,
+     "retry_count": 0,
+     "prompt_tokens_new": 621,
+     "completion_tokens_new": 403
+    }
+   }
+  ],
+  "annotation_review_history": [
+   {
+    "at_utc": "2026-12-16T03:17:00+00:00",
+    "changed_cases": [
+     "RAG-026"
+    ],
+    "note": "人工复核：RAG-026仅询问密码长度和更换周期，required_facts移除了未询问的“不与最近5次相同”事实组；保留原始真实回答与裁判分数，仅离线重算规则指标。",
+    "native_metrics_preserved": true
+   }
+  ]
+ },
+ "candidate": {
+  "version_name": "candidate",
+  "config_version": "v1",
+  "config_description": "V2改进：jieba分词、标题/章节字段加权BM25、HR/IT受控同义扩展、浅层重排、Top-3段落，严格依据与引用提示词。",
+  "prompt_style": "strict_grounded",
+  "retrieval": {
+   "strategy": "jieba_weighted_bm25",
+   "top_k": 3,
+   "expand_synonyms": true,
+   "title_weight": 3,
+   "section_weight": 2,
+   "rerank": true,
+   "relative_score_cutoff": 0.8
+  },
+  "config": {
+   "name": "candidate",
+   "version": "v1",
+   "description": "V2改进：jieba分词、标题/章节字段加权BM25、HR/IT受控同义扩展、浅层重排、Top-3段落，严格依据与引用提示词。",
+   "retrieval": {
+    "strategy": "jieba_weighted_bm25",
+    "top_k": 3,
+    "expand_synonyms": true,
+    "title_weight": 3,
+    "section_weight": 2,
+    "rerank": true,
+    "relative_score_cutoff": 0.8
+   },
+   "generation": {
+    "prompt_style": "strict_grounded",
+    "temperature": 0.0,
+    "max_tokens": 700,
+    "timeout_seconds": 90,
+    "max_retries": 4
+   }
+  },
+  "model": "deepseek-flash",
+  "judge_model": "deepseek-flash",
+  "native_metrics_enabled": true,
+  "native_metrics": [
+   "faithfulness",
+   "answer_relevancy",
+   "contextual_precision",
+   "contextual_recall"
+  ],
+  "deepeval_version": "4.3.7",
+  "python_version": "3.12.16",
+  "git_commit": "d4b951c",
+  "dataset_version": "rag_eval_v1",
+  "dataset_sha256": "6d816a1d1b3bdd7575b2a3862e8ca40957c268cfb2406c4ec029fde3c6b1f111",
+  "dataset_cases": 60,
+  "knowledge_docs": 12,
+  "knowledge_chunks": 62,
+  "created_at_utc": "2026-12-16T03:15:14+00:00",
+  "elapsed_seconds": 560.84,
+  "completed": true,
+  "pricing_configured": false,
+  "generation_client_stats": {
+   "network_calls": 58,
+   "cache_hits": 2,
+   "retry_count": 0,
+   "prompt_tokens_new": 23686,
+   "completion_tokens_new": 5452
+  },
+  "judge_client_stats": {
+   "network_calls": 370,
+   "cache_hits": 157,
+   "retry_count": 0,
+   "prompt_tokens_new": 162089,
+   "completion_tokens_new": 96982
+  },
+  "judge_repair_history": [
+   {
+    "at_utc": "2026-12-16T03:15:56+00:00",
+    "repaired": [
+     {
+      "case_id": "RAG-023",
+      "metric": "faithfulness",
+      "score": null,
+      "error": "ValueError: Judge JSON schema validation failed after 3 attempts: ValueError: empty judge response"
+     }
+    ],
+    "repair_call_stats": {
+     "network_calls": 2,
+     "cache_hits": 3,
+     "retry_count": 0,
+     "prompt_tokens_new": 1554,
+     "completion_tokens_new": 3600
+    }
+   },
+   {
+    "at_utc": "2026-12-16T03:16:24+00:00",
+    "repaired": [
+     {
+      "case_id": "RAG-023",
+      "metric": "faithfulness",
+      "score": 1.0,
+      "error": null
+     }
+    ],
+    "repair_call_stats": {
+     "network_calls": 4,
+     "cache_hits": 0,
+     "retry_count": 0,
+     "prompt_tokens_new": 1940,
+     "completion_tokens_new": 3461
+    }
+   }
+  ],
+  "annotation_review_history": [
+   {
+    "at_utc": "2026-12-16T03:17:02+00:00",
+    "changed_cases": [
+     "RAG-026"
+    ],
+    "note": "人工复核：RAG-026仅询问密码长度和更换周期，required_facts移除了未询问的“不与最近5次相同”事实组；保留原始真实回答与裁判分数，仅离线重算规则指标。",
+    "native_metrics_preserved": true
+   }
+  ]
+ },
+ "baseline_summary": {
+  "total": 60,
+  "completed": 60,
+  "errors": 0,
+  "answerable_total": 48,
+  "answerable_completed": 48,
+  "unanswerable_total": 12,
+  "unanswerable_completed": 12,
+  "custom": {
+   "evidence_recall_at_k": {
+    "mean": 0.979167,
+    "n": 48,
+    "passed": 47,
+    "pass_rate_within_applicable": 0.979167
+   },
+   "citation_validity": {
+    "mean": 0.866667,
+    "n": 60,
+    "passed": 52,
+    "pass_rate_within_applicable": 0.866667
+   },
+   "expected_fact_coverage": {
+    "mean": 0.979167,
+    "n": 48,
+    "passed": 47,
+    "pass_rate_within_applicable": 0.979167
+   },
+   "refusal_correctness": {
+    "mean": 0.983333,
+    "n": 60,
+    "passed": 59,
+    "pass_rate_within_applicable": 0.983333
+   },
+   "schema_validity": {
+    "mean": 1.0,
+    "n": 60,
+    "passed": 60,
+    "pass_rate_within_applicable": 1.0
+   },
+   "evidence_mrr": {
+    "mean": 0.979167,
+    "n": 48,
+    "passed": null,
+    "pass_rate_within_applicable": null
+   }
+  },
+  "native": {
+   "faithfulness": {
+    "mean": 0.991667,
+    "n": 48,
+    "errors": 0,
+    "passed": 47,
+    "pass_rate": 0.979167
+   },
+   "answer_relevancy": {
+    "mean": 0.913194,
+    "n": 48,
+    "errors": 0,
+    "passed": 40,
+    "pass_rate": 0.833333
+   },
+   "contextual_precision": {
+    "mean": 0.979167,
+    "n": 48,
+    "errors": 0,
+    "passed": 47,
+    "pass_rate": 0.979167
+   },
+   "contextual_recall": {
+    "mean": 0.979167,
+    "n": 48,
+    "errors": 0,
+    "passed": 47,
+    "pass_rate": 0.979167
+   }
+  },
+  "tokens": {
+   "prompt": 15666,
+   "completion": 6755,
+   "total": 22421
+  },
+  "estimated_cost_for_new_calls": 0.0,
+  "latency_ms_fresh_only": {
+   "n": 57,
+   "mean_wall": 764.991214,
+   "p50_wall": 731.84,
+   "p95_wall": 1048.0,
+   "n_llm": 57,
+   "p50_llm": 728.34,
+   "p95_llm": 1044.94
+  },
+  "cached_generations": 3
+ },
+ "candidate_summary": {
+  "total": 60,
+  "completed": 60,
+  "errors": 0,
+  "answerable_total": 48,
+  "answerable_completed": 48,
+  "unanswerable_total": 12,
+  "unanswerable_completed": 12,
+  "custom": {
+   "evidence_recall_at_k": {
+    "mean": 1.0,
+    "n": 48,
+    "passed": 48,
+    "pass_rate_within_applicable": 1.0
+   },
+   "citation_validity": {
+    "mean": 1.0,
+    "n": 60,
+    "passed": 60,
+    "pass_rate_within_applicable": 1.0
+   },
+   "expected_fact_coverage": {
+    "mean": 1.0,
+    "n": 48,
+    "passed": 48,
+    "pass_rate_within_applicable": 1.0
+   },
+   "refusal_correctness": {
+    "mean": 1.0,
+    "n": 60,
+    "passed": 60,
+    "pass_rate_within_applicable": 1.0
+   },
+   "schema_validity": {
+    "mean": 1.0,
+    "n": 60,
+    "passed": 60,
+    "pass_rate_within_applicable": 1.0
+   },
+   "evidence_mrr": {
+    "mean": 0.979167,
+    "n": 48,
+    "passed": null,
+    "pass_rate_within_applicable": null
+   }
+  },
+  "native": {
+   "faithfulness": {
+    "mean": 1.0,
+    "n": 48,
+    "errors": 0,
+    "passed": 48,
+    "pass_rate": 1.0
+   },
+   "answer_relevancy": {
+    "mean": 0.893403,
+    "n": 48,
+    "errors": 0,
+    "passed": 40,
+    "pass_rate": 0.833333
+   },
+   "contextual_precision": {
+    "mean": 0.979167,
+    "n": 48,
+    "errors": 0,
+    "passed": 46,
+    "pass_rate": 0.958333
+   },
+   "contextual_recall": {
+    "mean": 1.0,
+    "n": 48,
+    "errors": 0,
+    "passed": 48,
+    "pass_rate": 1.0
+   }
+  },
+  "tokens": {
+   "prompt": 24551,
+   "completion": 5590,
+   "total": 30141
+  },
+  "estimated_cost_for_new_calls": 0.0,
+  "latency_ms_fresh_only": {
+   "n": 58,
+   "mean_wall": 681.36466,
+   "p50_wall": 631.96,
+   "p95_wall": 1034.18,
+   "n_llm": 58,
+   "p50_llm": 626.99,
+   "p95_llm": 1029.92
+  },
+  "cached_generations": 2
+ },
+ "metrics": [
+  {
+   "key": "schema_validity",
+   "label": "结构化输出合法率",
+   "category": "custom",
+   "baseline": 1.0,
+   "candidate": 1.0,
+   "delta": 0.0,
+   "direction": "higher_is_better"
+  },
+  {
+   "key": "refusal_correctness",
+   "label": "拒答正确率",
+   "category": "custom",
+   "baseline": 0.983333,
+   "candidate": 1.0,
+   "delta": 0.016667,
+   "direction": "higher_is_better"
+  },
+  {
+   "key": "citation_validity",
+   "label": "引用有效性（含拒答不附会引用）",
+   "category": "custom",
+   "baseline": 0.866667,
+   "candidate": 1.0,
+   "delta": 0.133333,
+   "direction": "higher_is_better"
+  },
+  {
+   "key": "evidence_recall_at_k",
+   "label": "证据章节召回率 Evidence Recall@K",
+   "category": "custom",
+   "baseline": 0.979167,
+   "candidate": 1.0,
+   "delta": 0.020833,
+   "direction": "higher_is_better"
+  },
+  {
+   "key": "evidence_mrr",
+   "label": "证据章节命中MRR",
+   "category": "custom",
+   "baseline": 0.979167,
+   "candidate": 0.979167,
+   "delta": 0.0,
+   "direction": "higher_is_better"
+  },
+  {
+   "key": "expected_fact_coverage",
+   "label": "标准事实覆盖度",
+   "category": "custom",
+   "baseline": 0.979167,
+   "candidate": 1.0,
+   "delta": 0.020833,
+   "direction": "higher_is_better"
+  },
+  {
+   "key": "faithfulness",
+   "label": "Faithfulness 答案忠实性",
+   "category": "native",
+   "baseline": 0.991667,
+   "candidate": 1.0,
+   "delta": 0.008333,
+   "direction": "higher_is_better"
+  },
+  {
+   "key": "answer_relevancy",
+   "label": "Answer Relevancy 答案相关性",
+   "category": "native",
+   "baseline": 0.913194,
+   "candidate": 0.893403,
+   "delta": -0.019791,
+   "direction": "higher_is_better"
+  },
+  {
+   "key": "contextual_precision",
+   "label": "Contextual Precision 上下文精确性",
+   "category": "native",
+   "baseline": 0.979167,
+   "candidate": 0.979167,
+   "delta": 0.0,
+   "direction": "higher_is_better"
+  },
+  {
+   "key": "contextual_recall",
+   "label": "Contextual Recall 上下文召回",
+   "category": "native",
+   "baseline": 0.979167,
+   "candidate": 1.0,
+   "delta": 0.020833,
+   "direction": "higher_is_better"
+  }
+ ]
+}

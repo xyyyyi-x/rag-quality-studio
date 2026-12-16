@@ -1,0 +1,16 @@
+{
+  "description": "候选版本上线门禁：绝对下限 + 相对基线允许回退幅度。缺失的必需指标视为失败，不能用N/A绕过。",
+  "absolute_min": {
+    "schema_validity": 0.98,
+    "refusal_correctness": 0.90,
+    "citation_validity": 0.90,
+    "faithfulness": 0.75,
+    "answer_relevancy": 0.70
+  },
+  "max_drop_vs_baseline": {
+    "expected_fact_coverage": 0.05,
+    "faithfulness": 0.05,
+    "answer_relevancy": 0.05,
+    "contextual_recall": 0.05
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "baseline",
+  "version": "v1",
+  "description": "V1基线：只用原始问句的中文字符二元组BM25，取Top-1段落，基础提示词。",
+  "retrieval": {
+    "strategy": "char_bm25",
+    "top_k": 1
+  },
+  "generation": {
+    "prompt_style": "basic",
+    "temperature": 0.0,
+    "max_tokens": 700,
+    "timeout_seconds": 90,
+    "max_retries": 4
+  }
+}

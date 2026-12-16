@@ -1,0 +1,36 @@
+name: offline-ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DEEPEVAL_TELEMETRY_OPT_OUT: "YES"
+      DEEPEVAL_UPDATE_WARNING_OPT_OUT: "YES"
+      DEEPEVAL_DISABLE_PROGRESS_BAR: "YES"
+      RQS_OFFLINE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Basic syntax/import smoke
+        run: |
+          python -m compileall -q src tests
+          python -m rag_quality_studio.cli check-config
+      - name: Offline unit and mock-API integration tests
+        run: python -m pytest -q
+
+# This workflow deliberately uses no API key and makes no paid model calls.
+# Real DeepSeek evaluations are run locally and their artifacts are committed under reports/.
