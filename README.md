@@ -2,6 +2,10 @@
 
 > 基于 **DeepEval 4.3.7** 二次开发的企业知识库 RAG 中文质量评测与回归平台（AI测试开发实习作品集 MVP）。
 
+> **公网只读报告（v1真实运行）**：https://xyyyyi-x.github.io/rag-quality-studio/
+>
+> **v2强化进行中**：已接入真实 MultiHop-RAG、完成多组负向消融、76条Agent三轮真实重复与轨迹审计、本地只读Web控制台；在线交互平台、真实RAG端到端生成评测、多裁判/独立人工一致性、异步持久化引擎、Docker/CI授权及视频仍待完成。未完成项不应写进当前简历。详见 `docs/v2-roadmap.md`。
+
 用一个虚构公司的员工制度知识库，对两版 RAG 进行 **真实 `deepseek-flash` 生成 + DeepEval 原生四项 LLM-as-a-Judge + 自研五项确定性规则指标 + 版本对比 + 质量门禁 + 可视化报告**。
 
 **重要边界**：DeepEval 是上游开源评测内核；本项目是下游扩展。我们没有重写或声称拥有上游的评测指标实现。原创增量是：中文制度语料与60条标注集、被测RAG、DeepSeek新模型适配、基于 `BaseMetric` 的自定义规则指标、批量编排与缓存、版本对比、门禁和报告。详见 [架构与边界](docs/architecture.md) 和 [第三方声明](THIRD_PARTY_NOTICES.md)。
