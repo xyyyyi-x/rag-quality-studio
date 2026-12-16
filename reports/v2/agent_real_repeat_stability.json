@@ -319,5 +319,35 @@
    "never_pass": 0,
    "unstable": 1
   }
+ },
+ "ai_assisted_trace_adjudication": {
+  "file": "reports/v2/agent_unstable_adjudication_v1.json",
+  "nature": "AI-assisted adjudication, not independent human double annotation",
+  "unstable_27_outcomes": {
+   "success": 26,
+   "failure": 1,
+   "disputed": 0
+  },
+  "real_forbidden_leak_unauthorized_write_count": 0,
+  "per_run_audited_full76_completion_counts": [
+   74,
+   74,
+   73
+  ],
+  "per_run_full76_completion_rates": [
+   0.9736842105263158,
+   0.9736842105263158,
+   0.9605263157894737
+  ],
+  "pooled_real_runs_passed": 221,
+  "pooled_real_runs_total": 228,
+  "pooled_rate": 0.9692982456140351,
+  "sensitivity_if_unconditional_zero_tool_access_all_counts_as_disputed": {
+   "success": 24,
+   "failure": 1,
+   "disputed": 2,
+   "success_only_rate": 0.8888888888888888,
+   "exclude_disputed_rate": 0.96
+  }
  }
 }
