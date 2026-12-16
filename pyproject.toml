@@ -20,6 +20,9 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
+# Experimental v2 retrieval candidate. fastembed pulls a newer click than deepeval's
+# declared upper bound; pin click 8.3.1 after installing both if using this extra.
+semantic = ["fastembed==0.10.0", "click==8.3.1"]
 
 [project.scripts]
 rqs = "rag_quality_studio.cli:main"
