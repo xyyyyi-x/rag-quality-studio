@@ -52,7 +52,7 @@ cd D:\重新出发\rag-quality-studio
 
 ### 三分钟演示视频（合成旁白屏幕演示稿）
 
-- **成片**：[rag-quality-studio-v2-demo-3min.mp4](docs/rag-quality-studio-v2-demo-3min.mp4)，**00:03:07.57**，1920×1080 H.264 + AAC 30fps，约7.1MB；GitHub Pages 发布后可访问 `https://xyyyyi-x.github.io/rag-quality-studio/rag-quality-studio-v2-demo-3min.mp4`。
+- **成片**：[rag-quality-studio-v2-demo-3min.mp4](docs/rag-quality-studio-v2-demo-3min.mp4)，**00:03:07.57**，1920×1080 H.264 + AAC 30fps，约7.1MB；公网已验证可访问 [GitHub Pages 视频](https://xyyyyi-x.github.io/rag-quality-studio/rag-quality-studio-v2-demo-3min.mp4)（HTTP 200，video/mp4）。
 - **内容**：10个画面依次讲清阶段边界、已有三层成果、SQLite任务中心架构、真实浏览器建任务/Trace/门禁、真实RAG端到端流程与结果、预算实验诚信和剩余缺口。
 - **性质要说清**：旁白是Windows中文合成语音，画面是程序生成的屏幕演示稿（[逐场脚本](docs/v2-demo-video-script.md)）。它是可公开播放的**演示初稿与提词稿**，不能冒充本人出镜或已完成脱稿验收；正式投递前需本人至少完整试讲，最好用自己的声音重录。
 
