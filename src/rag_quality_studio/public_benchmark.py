@@ -1,6 +1,7 @@
 """Real public MultiHop-RAG benchmark adapter + deterministic retrieval evaluation (v2)."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from collections import Counter
@@ -87,9 +88,10 @@ def corpus_stats(docs: list[PublicDoc], queries: list[dict[str, Any]]) -> dict[s
 
 class PublicBM25Retriever:
     """Transparent baseline: lowercase word tokens of title + full body, no embeddings/expansion."""
-    def __init__(self, docs: list[PublicDoc]):
+    def __init__(self, docs: list[PublicDoc], title_weight: int = 1):
         self.docs = docs
-        self.tokens = [tokenize_en(d.title + " " + d.body) or ["_empty_"] for d in docs]
+        self.title_weight = title_weight
+        self.tokens = [tokenize_en(d.title) * title_weight + tokenize_en(d.body) or ["_empty_"] for d in docs]
         self.index = BM25Okapi(self.tokens)
 
     def search(self, query: str, k: int = 10) -> list[tuple[str, float]]:
@@ -130,6 +132,37 @@ def run_multihop_baseline(max_k: int = 10) -> dict[str, Any]:
     retriever = PublicBM25Retriever(docs)
     rankings = {q["id"]: [d for d, _ in retriever.search(q["query"], k=max_k)] for q in queries}
     return {"benchmark": "MultiHop-RAG", "source_license": "ODC-BY-1.0", "documents": len(docs), "queries": len(queries), "retriever": "BM25Okapi word tokens title+body, no expansion", "retrieval": evaluate_retrieval(queries, rankings, ks=[1, 3, 5, 10])}
+
+
+def _hash_order(seed: str, query_id: str) -> str:
+    return hashlib.sha256(f"{seed}|{query_id}".encode("utf-8")).hexdigest()
+
+
+def make_split_manifest(queries: list[dict[str, Any]], seed: str = "rqs-v2-20261216", dev_fraction: float = 0.25, e2e_per_type: int = 40) -> dict[str, Any]:
+    """Deterministic, label-balanced, pre-registered split. No model output was consulted."""
+    manifest: dict[str, Any] = {"protocol": "RQS-MultiHop-v2.0", "seed": seed, "dev_fraction": dev_fraction, "e2e_per_type": e2e_per_type, "queries": {}, "sha256": {}}
+    for qtype in sorted({q["question_type"] for q in queries}):
+        group = [q for q in queries if q["question_type"] == qtype]
+        ordered = sorted(group, key=lambda q: _hash_order(seed, q["id"]))
+        dev_n = round(len(ordered) * dev_fraction)
+        dev, test = ordered[:dev_n], ordered[dev_n:]
+        e2e_ids = [q["id"] for q in test[:e2e_per_type]]
+        for q in ordered:
+            manifest["queries"][q["id"]] = {"question_type": qtype, "split": "dev" if q in dev else "test", "e2e_eval": q["id"] in e2e_ids}
+        manifest["sha256"][qtype] = {"total": len(ordered), "dev": len(dev), "test": len(test), "e2e_eval": len(e2e_ids)}
+    manifest["totals"] = {"total": len(queries), "dev": sum(1 for x in manifest["queries"].values() if x["split"] == "dev"), "test": sum(1 for x in manifest["queries"].values() if x["split"] == "test"), "e2e_eval": sum(1 for x in manifest["queries"].values() if x["e2e_eval"])}
+    return manifest
+
+
+def write_split_manifest() -> Path:
+    docs = load_public_corpus()
+    queries = load_public_queries(docs)
+    manifest = make_split_manifest(queries)
+    out = PUBLIC_DIR / "derived"
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / "split_manifest_v1.json"
+    path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")
+    return path
 
 
 if __name__ == "__main__":

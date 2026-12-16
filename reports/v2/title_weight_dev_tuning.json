@@ -1,0 +1,13 @@
+{
+  "protocol": "RQS-MultiHop-v2.0",
+  "split": "dev only (639 queries); test/holdout not consulted for this choice",
+  "factor": "field weighting: repeat title tokens N times before BM25; body tokens once; no other changes",
+  "results": {
+    "title_weight_1": {"recall@3": 0.5875, "all_evidence_hit@3": 0.2571, "mrr@3": 0.7985, "recall@5": 0.7131, "all_evidence_hit@5": 0.4043, "mrr@5": 0.8092, "recall@10": 0.8556, "all_evidence_hit@10": 0.6507, "mrr@10": 0.8119},
+    "title_weight_2": {"recall@3": 0.5854, "all_evidence_hit@3": 0.2553, "mrr@3": 0.8047, "recall@5": 0.712, "all_evidence_hit@5": 0.406, "mrr@5": 0.8157, "recall@10": 0.8576, "all_evidence_hit@10": 0.6543, "mrr@10": 0.8182},
+    "title_weight_3": {"recall@3": 0.5867, "all_evidence_hit@3": 0.2571, "mrr@3": 0.8026, "recall@5": 0.7107, "all_evidence_hit@5": 0.406, "mrr@5": 0.8137, "recall@10": 0.8571, "all_evidence_hit@10": 0.6543, "mrr@10": 0.8165},
+    "title_weight_5": {"recall@3": 0.5858, "all_evidence_hit@3": 0.2589, "mrr@3": 0.8011, "recall@5": 0.7113, "all_evidence_hit@5": 0.4096, "mrr@5": 0.8132, "recall@10": 0.8562, "all_evidence_hit@10": 0.6525, "mrr@10": 0.816},
+    "title_weight_8": {"recall@3": 0.5866, "all_evidence_hit@3": 0.2606, "mrr@3": 0.8035, "recall@5": 0.7094, "all_evidence_hit@5": 0.4131, "mrr@5": 0.8147, "recall@10": 0.853, "all_evidence_hit@10": 0.6454, "mrr@10": 0.8181}
+  },
+  "conclusion": "Title repetition alone is not a meaningful improvement on real long multi-hop news queries. Effects are tiny and inconsistent across K. Do not advertise field weighting as a main contribution; keep weight=1 as parsimonious baseline. Next: retrieval architecture that can actually recall multiple complementary documents (e.g. hybrid dense+lexical RRF/multi-query)."
+}
