@@ -1,0 +1,12 @@
+{
+  "protocol": "RQS-MultiHop-v2.0",
+  "split": "dev only (639 queries); test/holdout not consulted",
+  "factor": "deterministic clause splitting + RRF fusion of original-query BM25 and subquery BM25 rankings; baseline BM25 uses same title+body word index",
+  "subquery_coverage": {"queries_with_at_least_one_subquery": 615, "total_dev": 639, "mean_subqueries": 3.3881},
+  "results": {
+    "baseline_single_query": {"recall@3": 0.5875, "all_evidence_hit@3": 0.2571, "mrr@3": 0.7985, "recall@5": 0.7131, "all_evidence_hit@5": 0.4043, "mrr@5": 0.8092, "recall@10": 0.8556, "all_evidence_hit@10": 0.6507, "mrr@10": 0.8119},
+    "multiquery_rrf60_original_twice": {"recall@3": 0.4282, "all_evidence_hit@3": 0.1294, "mrr@3": 0.6229, "recall@5": 0.5613, "all_evidence_hit@5": 0.234, "mrr@5": 0.6478, "recall@10": 0.775, "all_evidence_hit@10": 0.5106, "mrr@10": 0.659},
+    "multiquery_rrf60_original_once": {"recall@3": 0.415, "all_evidence_hit@3": 0.1294, "mrr@3": 0.5946, "recall@5": 0.5406, "all_evidence_hit@5": 0.2252, "mrr@5": 0.6206, "recall@10": 0.7394, "all_evidence_hit@10": 0.4734, "mrr@10": 0.6319}
+  },
+  "conclusion": "Negative result. Naive punctuation/conjunction splitting creates broad clause-level queries, diluting the strong joint constraint in the original long query. Both RRF variants substantially hurt every reported metric. Do not ship this retriever as an improvement; keep it only as a documented ablation. Next candidate should preserve the original query signal and add complementary dense semantic recall (hybrid RRF with a semantic embedding model), evaluated first on dev."
+}

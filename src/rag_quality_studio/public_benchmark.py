@@ -101,6 +101,44 @@ class PublicBM25Retriever:
         return [(self.docs[i].doc_id, round(float(scores[i]), 6)) for i in order]
 
 
+CLAUSE_SPLIT_RE = re.compile(r"[,;?]|\b(?:and|while|whereas|but|compared with|as well as)\b", re.IGNORECASE)
+
+
+def decompose_query(query: str) -> list[str]:
+    """Cheap deterministic multi-query decomposition for long multi-hop questions."""
+    parts = [p.strip(" .") for p in CLAUSE_SPLIT_RE.split(query or "") if p and p.strip(" .")]
+    query_tokens = tokenize_en(query)
+    subs: list[str] = []
+    for part in parts:
+        toks = tokenize_en(part)
+        # Keep clauses with enough content words; very short fragments are noisy.
+        if len(toks) >= 3 and toks != query_tokens:
+            subs.append(part)
+    # Stable deduplication
+    return list(dict.fromkeys(subs))
+
+
+class MultiQueryBM25Retriever(PublicBM25Retriever):
+    """Original-query BM25 fused with BM25 rankings of decomposed subqueries via RRF."""
+    def __init__(self, docs: list[PublicDoc], rrf_k: int = 60, include_original_twice: bool = True):
+        super().__init__(docs, title_weight=1)
+        self.rrf_k = rrf_k
+        self.include_original_twice = include_original_twice
+
+    def search(self, query: str, k: int = 10) -> list[tuple[str, float]]:
+        pool_k = max(50, k * 5)
+        routes = [query]
+        routes.extend(decompose_query(query))
+        if self.include_original_twice:
+            routes.append(query)
+        fused: dict[str, float] = {}
+        for route in routes:
+            for rank, (doc_id, _score) in enumerate(super().search(route, k=pool_k), start=1):
+                fused[doc_id] = fused.get(doc_id, 0.0) + 1.0 / (self.rrf_k + rank)
+        order = sorted(fused.items(), key=lambda kv: (-kv[1], kv[0]))[:k]
+        return [(doc_id, round(score, 8)) for doc_id, score in order]
+
+
 def evaluate_retrieval(queries: list[dict[str, Any]], rankings: dict[str, list[str]], ks: list[int] | None = None) -> dict[str, Any]:
     ks = ks or [1, 3, 5, 10]
     usable = [q for q in queries if q["answerable"] and q["expected_doc_ids"]]

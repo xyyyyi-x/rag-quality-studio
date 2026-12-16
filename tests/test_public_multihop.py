@@ -1,6 +1,7 @@
 from collections import Counter
 
 from rag_quality_studio.public_benchmark import (
+    decompose_query,
     evaluate_retrieval,
     load_public_corpus,
     load_public_queries,
@@ -28,6 +29,14 @@ def test_multihop_real_snapshot_integrity():
 def test_english_tokenizer():
     tokens = tokenize_en("Who was the CEO of FTX in 2023?")
     assert tokens == ["ceo", "ftx", "2023"]
+
+
+def test_decompose_query_is_deterministic_and_filters_short_fragments():
+    q = "Which company was founded first, Alpha or Beta, and who is its current CEO in 2023?"
+    parts = decompose_query(q)
+    assert parts == decompose_query(q)
+    assert len(parts) >= 2
+    assert all(len(tokenize_en(p)) >= 3 for p in parts)
 
 
 def test_retrieval_metrics_toy_example():
